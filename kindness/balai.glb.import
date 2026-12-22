@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://chv4vvbp1gbhk"
-path="res://.godot/imported/sekolah.glb-59caeec3056de6e08c57c6c6443da15d.scn"
+uid="uid://bnt2bof3ro01f"
+path="res://.godot/imported/balai.glb-5d6355066cca078747fabc0ea67909e0.scn"
 
 [deps]
 
-source_file="res://sekolah.glb"
-dest_files=["res://.godot/imported/sekolah.glb-59caeec3056de6e08c57c6c6443da15d.scn"]
+source_file="res://kindness/balai.glb"
+dest_files=["res://.godot/imported/balai.glb-5d6355066cca078747fabc0ea67909e0.scn"]
 
 [params]
 
@@ -41,5 +41,5 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={}
 gltf/naming_version=2
-gltf/embedded_image_handling=3
+gltf/embedded_image_handling=1
 gltf/texture_map_mode=1

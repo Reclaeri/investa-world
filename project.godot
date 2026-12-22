@@ -11,20 +11,18 @@ config_version=5
 [application]
 
 config/name="Investakidz World"
-run/main_scene="res://main.tscn"
+run/main_scene="res://menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-
-[audio]
-
-general/text_to_speech=true
 
 [display]
 
-window/size/viewport_width=1152
-window/size/viewport_height=648
 window/size/mode=3
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[editor]
+
+import/use_multiple_threads=false
 
 [physics]
 
@@ -35,3 +33,5 @@ window/stretch/aspect="expand"
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/anisotropic_filtering_level=4
+anti_aliasing/quality/msaa_3d=2
