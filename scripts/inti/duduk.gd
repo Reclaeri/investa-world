@@ -1,0 +1,61 @@
+extends Node
+# Dekat bangku muncul tombol "Duduk" (atau tekan F). Spasi atau F untuk berdiri.
+var boleh_duduk: Callable
+
+static func tandai(induk: Node3D, posisi: Vector3, putar := 0.0):
+	var titik = Marker3D.new()
+	titik.position = posisi
+	titik.rotation.y = putar
+	titik.add_to_group("kursi")
+	induk.add_child(titik)
+
+var dunia: Node3D
+var tombol: Button
+var kursi: Node3D
+var tekan_sebelum := false
+var spasi_sebelum := false
+
+func _ready():
+	dunia = get_parent()
+	tombol = dunia.tombol(dunia.ui, "Duduk (F)", ganti)
+	tombol.focus_mode = Control.FOCUS_NONE
+	tombol.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	tombol.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	tombol.offset_top = -130
+	tombol.offset_bottom = -74
+
+func _physics_process(_d):
+	if not dunia.duduk:
+		kursi = null
+		if not dunia.terkunci and (not boleh_duduk.is_valid() or boleh_duduk.call()):
+			var jarak := 2.5
+			for k in get_tree().get_nodes_in_group("kursi"):
+				var d: float = k.global_position.distance_to(dunia.pemain.position)
+				if d < jarak:
+					kursi = k
+					jarak = d
+	tombol.visible = kursi != null and not dunia.terkunci
+	var f := Input.is_physical_key_pressed(KEY_F)
+	if f and not tekan_sebelum and tombol.visible:
+		ganti()
+	tekan_sebelum = f
+	# berdiri saat spasi dilepas, supaya karakter tidak langsung melompat
+	var spasi := Input.is_physical_key_pressed(KEY_SPACE)
+	if dunia.duduk and spasi_sebelum and not spasi:
+		ganti()
+	spasi_sebelum = spasi
+
+func ganti():
+	if not is_instance_valid(kursi) or dunia.terkunci:
+		return
+	if not dunia.duduk and boleh_duduk.is_valid() and not boleh_duduk.call():
+		return
+	dunia.duduk = not dunia.duduk
+	var p: CharacterBody3D = dunia.pemain
+	p.velocity = Vector3.ZERO
+	p.get_child(0).disabled = dunia.duduk
+	var depan := kursi.global_basis.z
+	p.position = kursi.global_position + (Vector3.ZERO if dunia.duduk else depan * 1.3 + Vector3(0, 0.1, 0))
+	p.reset_physics_interpolation()
+	dunia.badan.rotation.y = atan2(-depan.x, -depan.z)
+	tombol.text = "Berdiri (F)" if dunia.duduk else "Duduk (F)"
