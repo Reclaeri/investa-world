@@ -5,6 +5,8 @@ const KODE := """shader_type spatial;
 render_mode cull_back;
 uniform vec3 warna : source_color;
 uniform int mode;
+uniform float bersinar = 1.0;
+global uniform float malam_kota;
 varying vec3 pw; varying vec3 nw;
 float acak(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
 void vertex(){ pw=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; nw=normalize((MODEL_MATRIX*vec4(NORMAL,0.0)).xyz); }
@@ -25,6 +27,7 @@ void fragment(){
 	}
 	ALBEDO = warna * t * (0.95+0.1*acak(floor(pw.xz*14.0+pw.y*9.0)));
 	ROUGHNESS = 0.9;
+	EMISSION = ALBEDO * malam_kota * bersinar * (mode==1 ? 0.22 : 0.38);
 }"""
 
 var shader := Shader.new()
@@ -59,6 +62,9 @@ func pakai(node: Node3D, c: Color, mode: int):
 	m.shader = shader
 	m.set_shader_parameter("warna", c)
 	m.set_shader_parameter("mode", mode)
+	# lantai, trotoar, dan jalan tidak ikut bercahaya
+	var datar: bool = mode == 2 or (node is MeshInstance3D and node.mesh is BoxMesh and node.mesh.size.y < 0.25)
+	m.set_shader_parameter("bersinar", 0.0 if datar else 1.0)
 	node.material_override = m
 
 func rumah(p: Vector3, l: float, t: float, d: float):

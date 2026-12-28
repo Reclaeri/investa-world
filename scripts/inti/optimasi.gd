@@ -1,6 +1,29 @@
 extends RefCounted
 # Menggabungkan banyak mesh kecil menjadi sedikit mesh besar (tampilan tetap sama).
 
+# Simpan array langsung pada objek agar penambahan tiap titik tidak
+# menyalin ulang seluruh array dari Dictionary.
+class Kelompok:
+	var bahan: Material
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var c := PackedColorArray()
+	var i := PackedInt32Array()
+
+	func tambah(m: MeshInstance3D, warna: Color):
+		var a := m.mesh.surface_get_arrays(0)
+		var dasar := v.size()
+		var x := m.transform
+		var xn := x.basis.inverse().transposed()
+		v.append_array(x * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+		for normal in a[Mesh.ARRAY_NORMAL]:
+			n.append((xn * normal).normalized())
+			c.append(warna)
+		uv.append_array(a[Mesh.ARRAY_TEX_UV])
+		for idx in a[Mesh.ARRAY_INDEX]:
+			i.append(dasar + idx)
+
 static func gabung(induk: Node3D, awal := 0, petak := 70.0):
 	var kumpulan := {}
 	var warna_bahan := {}
@@ -23,23 +46,13 @@ static func gabung(induk: Node3D, awal := 0, petak := 70.0):
 				warna_bahan[kunci] = baru
 			bahan = warna_bahan[kunci]
 		elif bahan is ShaderMaterial and bahan.get_shader_parameter("mode") != null:
-			kunci = "pola%s%s" % [bahan.get_shader_parameter("mode"), bahan.get_shader_parameter("warna")]
+			kunci = "pola%s%s%s" % [bahan.get_shader_parameter("mode"), bahan.get_shader_parameter("warna"), bahan.get_shader_parameter("bersinar")]
 		if petak > 0.0:
 			kunci += "|%d,%d" % [floori(m.position.x / petak), floori(m.position.z / petak)]
 		if not kumpulan.has(kunci):
-			kumpulan[kunci] = {"bahan": bahan, "v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(), "c": PackedColorArray(), "i": PackedInt32Array()}
-		var k: Dictionary = kumpulan[kunci]
-		var a := m.mesh.surface_get_arrays(0)
-		var dasar: int = k.v.size()
-		var x := m.transform
-		var xn := x.basis.inverse().transposed()
-		k.v.append_array(x * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array))
-		for n in a[Mesh.ARRAY_NORMAL]:
-			k.n.append((xn * n).normalized())
-			k.c.append(warna)
-		k.uv.append_array(a[Mesh.ARRAY_TEX_UV])
-		for idx in a[Mesh.ARRAY_INDEX]:
-			k.i.append(dasar + idx)
+			kumpulan[kunci] = Kelompok.new()
+			kumpulan[kunci].bahan = bahan
+		kumpulan[kunci].tambah(m,warna)
 		m.mesh = null
 	for k in kumpulan.values():
 		var a := []

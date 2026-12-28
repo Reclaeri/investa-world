@@ -3,7 +3,7 @@ extends "res://scripts/knowledge/pulau_besar.gd"
 
 # tujuan tiap ruangan (urutan sama dengan NAMA)
 const LETAK = [Vector2(-145,-108), Vector2(-145,-90), Vector2(-145,-72), Vector2(-150,90), Vector2(-20,-160),
-	Vector2(155,-108), Vector2(155,-90), Vector2(155,-72), Vector2(155,80), Vector2(155,100)]
+	Vector2(155,-96), Vector2(155,-78), Vector2(155,-60), Vector2(155,80), Vector2(155,100)]
 const WILAYAH = [Vector2(-130,-90), Vector2(-135,90), Vector2(0,-150), Vector2(140,-90), Vector2(140,90),
 	Vector2(-85,0), Vector2(85,0), Vector2(0,190)]
 const BUKIT = [[-65,-170,18,60], [75,-175,22,65], [-195,0,26,75], [195,0,24,70], [-70,145,18,60],

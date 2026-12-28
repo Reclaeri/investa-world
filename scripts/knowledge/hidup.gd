@@ -1,12 +1,18 @@
 extends "res://scripts/knowledge/detail.gd"
 # Pohon tinggi, hiasan alam, NPC, dan siang-malam.
 
+# satu bahan untuk semua, supaya siklus malam menyalakan seluruh bangunan
+static var _nyala := {}
 var lampu_bahan := bahan_nyala(Color("ffe29a"), Color("ffb84d"))
 var jendela_bahan := bahan_nyala(Color("7cc4ff"), Color("ffc766"))
+var hias_bahan := [bahan_nyala(Color("ff7aa8"), Color("ff3d80")), bahan_nyala(Color("6fe3ff"), Color("20c8ff")), bahan_nyala(Color("ffe066"), Color("ffc400"))]
 var acakan := RandomNumberGenerator.new()
 
 func bahan_nyala(c: Color, nyala: Color) -> StandardMaterial3D:
+	if _nyala.has(c):
+		return _nyala[c]
 	var m := StandardMaterial3D.new()
+	_nyala[c] = m
 	m.albedo_color = c
 	m.emission_enabled = true
 	m.emission = nyala
@@ -115,7 +121,11 @@ func npc(p: Vector3, nama: String, ucapan: String, baju: Color, arah: Vector3):
 		n.add_child(kaki)
 		w.balok(Vector3(0, -0.38, 0), Vector3(0.28, 0.75, 0.32), Color("33467a"), false, kaki)
 		n.kaki.append(kaki)
-		w.balok(Vector3(x * 3.1, 1.3, 0), Vector3(0.2, 0.85, 0.25), baju.darkened(0.15), false, n)
+		var bahu := Node3D.new()
+		bahu.position = Vector3(x * 3.1, 1.7, 0)
+		n.add_child(bahu)
+		n.tangan.append(bahu)
+		w.balok(Vector3(0, -0.4, 0), Vector3(0.2, 0.85, 0.25), baju.darkened(0.15), false, bahu)
 	n.sapa = Label3D.new()
 	n.sapa.text = "%s\n%s" % [nama, ucapan]
 	n.sapa.position.y = 3.6
@@ -153,6 +163,7 @@ func siklus():
 	s.langit = s.env.sky.sky_material
 	s.lampu_bahan = lampu_bahan
 	s.jendela_bahan = jendela_bahan
+	s.hias_bahan = hias_bahan
 	for t in WILAYAH + [Vector2(0, 8)]:
 		var l := OmniLight3D.new()
 		l.position = Vector3(t.x, 7, t.y)

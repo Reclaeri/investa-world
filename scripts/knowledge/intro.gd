@@ -6,7 +6,7 @@ const ADEGAN = [
 	["Perpustakaan", "Grand Library, Reading Room, dan Hidden Archive.", Vector3(-100, 22, -68), Vector3(-106, 18, -108), Vector3(-145, 3, -90)],
 	["Puzzle Chamber", "Pecahkan teka-teki di sini.", Vector3(-112, 20, 68), Vector3(-118, 16, 108), Vector3(-150, 3, 90)],
 	["Mathematics Workshop", "Tantang kemampuan berhitungmu.", Vector3(14, 20, -138), Vector3(6, 16, -182), Vector3(-22, 3, -160)],
-	["Pusat Sains", "Laboratorium dan ruang eksperimen air.", Vector3(116, 24, -64), Vector3(112, 19, -116), Vector3(155, 3, -90)],
+	["Pusat Sains", "Laboratorium dan ruang eksperimen air.", Vector3(116, 24, -64), Vector3(112, 19, -116), Vector3(155, 3, -78)],
 	["Gudang Paket", "Bantu antar dan susun paket.", Vector3(118, 22, 62), Vector3(118, 18, 118), Vector3(155, 3, 90)],
 	["Pagi di Knowledge Island", "Matahari terbit, warga mulai beraktivitas.", Vector3(60, 16, 70), Vector3(30, 14, 60), Vector3(-10, 4, -20), 6.2, 8.5],
 	["Senja dan Malam", "Saat gelap, lampu kota dan jendela rumah menyala.", Vector3(45, 24, 55), Vector3(5, 20, 62), Vector3(0, 6, -20), 16.5, 21.5],
@@ -97,6 +97,7 @@ func mulai():
 
 func selesai():
 	if is_queued_for_deletion(): return
+	set_process(false)
 	if get_parent().has_node("Waktu"):
 		get_parent().get_node("Waktu").jam = jam_awal
 		get_parent().get_node("Waktu").tur = false

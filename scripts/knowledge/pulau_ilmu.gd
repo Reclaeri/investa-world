@@ -82,10 +82,12 @@ func lampu(p: Vector3):
 	b(p + Vector3(0, 3.8, 0), Vector3(0.75, 0.2, 0.75), Color("27324d"))
 
 func bangku(p: Vector3):
-	titik_duduk(b(p + Vector3(0, 0.6, 0), Vector3(2.4, 0.2, 0.8), KAYU, true), 0.0)
+	var tempat = titik_duduk(b(p + Vector3(0, 0.6, 0), Vector3(2.4, 0.2, 0.8), KAYU, true), 0.0)
 	b(p + Vector3(0, 1.1, -0.35), Vector3(2.4, 0.5, 0.15), KAYU)
 	for x in [-0.95, 0.95]:
 		b(p + Vector3(x, 0.25, 0), Vector3(0.2, 0.5, 0.7), Color("27324d"))
+
+	return tempat
 
 func semak(p: Vector3):
 	b(p + Vector3(0, 0.3, 0), Vector3(2.4, 0.6, 1.2), KREM, true)
@@ -211,6 +213,7 @@ func titik_duduk(alas: Node3D, arah: float):
 	m.rotation.y = arah
 	m.add_to_group("kursi")
 	alas.add_child(m)
+	return m
 
 func kursi(p: Vector3, s: int):
 	titik_duduk(b(p + Vector3(0, 0.6, 0), Vector3(0.9, 0.2, 0.9), BIRU, true), s * PI / 2)

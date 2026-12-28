@@ -1,6 +1,6 @@
 extends "res://scripts/knowledge/kota.gd"
 # Sungai di timur, tiga jembatan, dan desa di seberang.
-const JEMBATAN = [-135.0, 0.0, 135.0]
+const JEMBATAN = [-115.0, 0.0, 115.0]
 
 func sungai_x(z: float) -> float:
 	return 232.0 + sin(z * 0.022) * 14.0
@@ -24,14 +24,14 @@ func warna_tanah(x: float, z: float, h: float) -> Color:
 func jarak_datar(p: Vector2) -> float:
 	var d := super.jarak_datar(p)
 	for z in JEMBATAN:
-		d = minf(d, Geometry2D.get_closest_point_to_segment(p, Vector2(108, z), Vector2(285, z)).distance_to(p) - 7.0)
+		d = minf(d, Geometry2D.get_closest_point_to_segment(p, Vector2(108, z), Vector2(285, z)).distance_to(p) - 9.0)
 	return minf(d, Geometry2D.get_closest_point_to_segment(p, Vector2(282, -80), Vector2(282, 100)).distance_to(p) - 18.0)
 
 func boleh_rumput(p: Vector2) -> bool:
 	if jarak_sungai(p) < 23.0:
 		return false
 	for z in JEMBATAN:
-		if absf(p.y - z) < 5.0 and p.x > 108.0:
+		if absf(p.y - z) < 8.0 and p.x > 108.0:
 			return false
 	return super.boleh_rumput(p)
 
@@ -50,13 +50,13 @@ func jembatan(z: float):
 		var y1 := 1.6 * (1.0 - pow((x0 + 3.0) / 24.0, 2))
 		var sudut := atan2(y1 - y0, 3.0)
 		var p := Vector3(tengah + x0 + 1.5, (y0 + y1) / 2 - 0.2, z)
-		for d in [[Vector3(3.1, 0.45, 7.0), Vector3.ZERO, Color("b98556"), true], [Vector3(3.1, 0.25, 0.3), Vector3(0, 1.4, 3.4), Color("8a5a34"), true],
-				[Vector3(3.1, 0.25, 0.3), Vector3(0, 1.4, -3.4), Color("8a5a34"), true], [Vector3(0.3, 1.4, 0.3), Vector3(0, 0.8, 3.4), Color("8a5a34"), false],
-				[Vector3(0.3, 1.4, 0.3), Vector3(0, 0.8, -3.4), Color("8a5a34"), false]]:
+		for d in [[Vector3(3.1, 0.45, 11.6), Vector3.ZERO, Color("b98556"), true], [Vector3(3.1, 0.25, 0.3), Vector3(0, 1.4, 5.7), Color("8a5a34"), true],
+				[Vector3(3.1, 0.25, 0.3), Vector3(0, 1.4, -5.7), Color("8a5a34"), true], [Vector3(0.3, 1.4, 0.3), Vector3(0, 0.8, 5.7), Color("8a5a34"), false],
+				[Vector3(0.3, 1.4, 0.3), Vector3(0, 0.8, -5.7), Color("8a5a34"), false]]:
 			var m := b(p + d[1], d[0], d[2], d[3])
 			m.rotation.z = sudut
 	for x in [-10.0, 10.0]:
-		for s in [-2.6, 2.6]:
+		for s in [-4.2, 4.2]:
 			silinder(Vector3(tengah + x, -1.4, z + s), 0.6, 4.6, BATU)
 
 func pulau():
@@ -66,9 +66,9 @@ func pulau():
 		var z: float = JEMBATAN[n]
 		var tengah := sungai_x(z)
 		jembatan(z)
-		jalan(Vector2(108, z), Vector2(tengah - 23.5, z), 6.0, 0.004)
-		jalan(Vector2(tengah + 23.5, z), Vector2(282, z), 6.0, 0.004)
-	jalan(Vector2(282, -135), Vector2(282, 135), 6.0, 0.006)
+		aspal(Vector2(108, z), Vector2(tengah - 23.5, z))
+		aspal(Vector2(tengah + 23.5, z), Vector2(282, z))
+	aspal(Vector2(282, -120.5), Vector2(282, 120.5))
 	for z in [-65, -40, -18, 20, 45, 72]:
 		rumah(Vector3(296, 0, z), 9, 6, 9)
 		lampu(Vector3(276, 0, z + 9))
@@ -79,3 +79,23 @@ func bangun():
 	super.bangun()
 	if w.is_inside_tree():
 		w.add_child.call_deferred(load("res://scripts/inti/grafik.gd").new())
+
+# aspal dan marka yang sama dengan jalan lingkar
+func aspal(a: Vector2, z: Vector2):
+	var m := (a + z) / 2
+	var datar := absf(z.x - a.x) > absf(z.y - a.y)
+	var n := a.distance_to(z)
+	b(Vector3(m.x, 0.002, m.y), Vector3(n, 0.07, 11) if datar else Vector3(11, 0.07, n), ASPAL)
+	for i in int(n / 8.0):
+		var q := a.move_toward(z, i * 8.0 + 4.0)
+		b(Vector3(q.x, 0.047, q.y), Vector3(3, 0.02, 0.3) if datar else Vector3(0.3, 0.02, 3), Color.WHITE)
+
+func ruas_jalan() -> Array:
+	var r := super.ruas_jalan()
+	for z in JEMBATAN:
+		r.append([Vector2(108, z), Vector2(282, z), 5.5])
+	r.append([Vector2(282, -115), Vector2(282, 115), 5.5])
+	return r
+
+func di_sungai(q: Vector2) -> bool:
+	return jarak_sungai(q) < 25.0

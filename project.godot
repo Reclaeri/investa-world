@@ -35,3 +35,10 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/anisotropic_filtering_level=4
 anti_aliasing/quality/msaa_3d=2
+
+[shader_globals]
+
+malam_kota={
+"type": "float",
+"value": 0.0
+}

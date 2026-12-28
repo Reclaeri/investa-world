@@ -8,6 +8,8 @@ var matahari: DirectionalLight3D
 var env: Environment
 var langit: Material
 var pool_bahan: StandardMaterial3D
+var gedung_model: Script
+var hias_bahan := []
 var cat_bahan := []
 var geser_awan := 0.0
 var lampu_bahan: StandardMaterial3D
@@ -18,6 +20,8 @@ var teks := Label.new()
 var jeda := 0.0
 
 func _ready():
+	if not hias_bahan.is_empty():
+		gedung_model = load("res://scripts/knowledge/gedung_model.gd")
 	jam = jam_dunia
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.adjustment_enabled = true
@@ -75,7 +79,12 @@ func _process(delta: float):
 	env.ambient_light_energy = lerp(0.74, 0.28, siang)
 	var malam := 1.0 - siang
 	lampu_bahan.emission_energy_multiplier = malam * 2.5
-	jendela_bahan.emission_energy_multiplier = malam * 1.4
+	jendela_bahan.emission_energy_multiplier = malam * 2.2
+	for m in hias_bahan:
+		m.emission_energy_multiplier = malam * 2.5
+	if not hias_bahan.is_empty():
+		RenderingServer.global_shader_parameter_set("malam_kota", malam)
+		gedung_model.nyalakan(malam)
 	bintang.visible = malam > 0.6
 	for l in lampu_kota:
 		l.light_energy = malam * 2.0

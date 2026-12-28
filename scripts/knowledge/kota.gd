@@ -147,10 +147,12 @@ func bangun():
 func gedung_toko(p: Vector3, sudut: float, jenis: int):
 	var awal := w.get_child_count()
 	dalam_toko = true
+	tanpa_kanopi = jenis % 3 == 0
 	var tinggi_g: float = [6.0, 13.0, 8.0][jenis % 3]
 	rumah(p, 12, tinggi_g, 9)
 	if jenis % 3 == 0:
-		atap(p + Vector3(0, 4.3, 5.7), Vector3(11, 0.9, 2.4), GENTENG[jenis % 5])
+		atap(p + Vector3(0, 4.4, 5.7), Vector3(11, 0.9, 2.4), GENTENG[jenis % 5])
+		pakai(get_child_terakhir(), GENTENG[jenis % 5], 1)
 		b(p + Vector3(0, 5.5, 4.8), Vector3(6, 1.1, 0.25), GENTENG[(jenis + 2) % 5])
 		w.papan(["TOKO BUKU", "TOKO ROTI", "BANK ANAK", "TOKO MAINAN"][(jenis / 3) % 4], p + Vector3(0, 5.5, 5.2), Color.WHITE, 40)
 	elif jenis % 3 == 1:
@@ -166,7 +168,8 @@ func gedung_toko(p: Vector3, sudut: float, jenis: int):
 		var c: Node3D = w.get_child(i)
 		c.transform = pusat * Transform3D(Basis(Vector3.UP, sudut)) * pusat.affine_inverse() * c.transform
 	dalam_toko = false
-	var ukur := Vector2(11, 13) if absf(sin(sudut)) > 0.5 else Vector2(13, 11)
+	tanpa_kanopi = false
+	var ukur := Vector2(12, 14) if absf(sin(sudut)) > 0.5 else Vector2(14, 12)
 	pindahkan(awal, geseran(p, ukur))
 
 func lega(p: Vector2) -> bool:
@@ -193,10 +196,14 @@ func pulau():
 					gedung_toko(Vector3(px.x, 0, px.y), 0.0 if s * luar < 0 else PI, n)
 					n += 1
 	var warna := [Color("e8554a"), Color("3f7fd6"), Color("ffc53d"), Color("43b581"), Color("9b6bd6"), Color("ff8ab0")]
-	for jalur in 2:
-		var c := lintasan(2.7 if jalur else -2.7, jalur == 1)
-		for i in 9:
-			kendaraan(c, c.get_baked_length() * i / 9.0, (i + jalur) % 3, warna[(i + jalur * 3) % 6])
+	var K = load("res://scripts/knowledge/kendaraan.gd")
+	var urut := 0
+	for a in K.SAMBUNG.size():
+		for z in K.SAMBUNG[a]:
+			if urut % 5 != 4:
+				var c: Curve3D = K.ruas(a, z)
+				kendaraan(c, c.get_baked_length() * 0.5, urut % 3, warna[urut % 6])
+			urut += 1
 	var nama := ["Andi", "Sinta", "Pak Made", "Bu Rina", "Dodi", "Lala", "Kak Bimo", "Nenek Ani"]
 	var ucapan := ["Halo!", "Hati-hati di jalan raya.", "Ayo menabung!", "Selamat belajar!"]
 	var warga := []
@@ -204,6 +211,13 @@ func pulau():
 		for s in [-1, 1]:
 			warga.append([Vector3(s * (RX - 8.5), 0, i * 24 + 5), Vector3.BACK])
 			warga.append([Vector3(i * 22 + 4, 0, s * (RZ - 8.5)), Vector3.RIGHT])
+	# warga tambahan: trotoar luar dan jalan timur
+	for i in range(-3, 4):
+		for s in [-1, 1]:
+			warga.append([Vector3(s * (RX + 8.0), 0, i * 27 + 9), Vector3.BACK])
+	for x in [135.0, 165.0, 195.0]:
+		for z in [-115.0, 0.0, 115.0]:
+			warga.append([Vector3(x, 0, z + 7.8), Vector3.RIGHT])
 	for t in WILAYAH:
 		for o in [Vector2(0, 13), Vector2(0, -13), Vector2(17, 3)]:
 			warga.append([Vector3(t.x + o.x, 0, t.y + o.y), Vector3.RIGHT])
@@ -241,7 +255,11 @@ func ruas_jalan() -> Array:
 	return r
 
 func di_jalan(p: Vector2, u: Vector2, jarak_tambah: float) -> bool:
+	# Lewati ruas yang terlalu jauh untuk menyentuh titik mana pun di kotak.
+	var radius = u.length()*0.5 + jarak_tambah
 	for r in ruas_jalan():
+		if Geometry2D.get_closest_point_to_segment(p,r[0],r[1]).distance_to(p) > radius+r[2]:
+			continue
 		for i in 5:
 			for j in 5:
 				var q := p + Vector2((i / 4.0 - 0.5) * u.x, (j / 4.0 - 0.5) * u.y)
@@ -255,8 +273,10 @@ func menabrak(p: Vector2, u: Vector2) -> bool:
 		if kotak.intersects(k):
 			return true
 	for l in LETAK:
-		if kotak.intersects(Rect2(l - Vector2(6, 8), Vector2(12, 16))):
+		if kotak.intersects(kotak_ruang(l)):
 			return true
+	if kotak.intersects(Rect2(-21, -37, 42, 34)): # sekolah
+		return true
 	for t in WILAYAH:
 		if kotak.grow(4.0).has_point(t):
 			return true
@@ -265,13 +285,13 @@ func menabrak(p: Vector2, u: Vector2) -> bool:
 # geseran terdekat supaya bangunan bebas dari jalan dan trotoar
 func geseran(p: Vector3, u: Vector2) -> Vector3:
 	var awal := Vector2(p.x, p.z)
-	if not di_jalan(awal, u, 2.3):
+	if not di_jalan(awal, u, 2.3) and not menabrak(awal, u):
 		rumah_ada.append(Rect2(awal - u / 2, u))
 		return Vector3.ZERO
-	for r in range(2, 40):
-		for k in 24:
-			var q := awal + Vector2.from_angle(k * TAU / 24) * r
-			if not di_jalan(q, u, 2.6) and not menabrak(q, u) and tinggi(q.x, q.y) < 0.1:
+	for r in range(1, 40):
+		for arah in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP, Vector2(1,1), Vector2(-1,1), Vector2(1,-1), Vector2(-1,-1)]:
+			var q: Vector2 = awal + arah * r
+			if not di_jalan(q, u, 2.6) and not menabrak(q, u) and not di_sungai(q) and tinggi(q.x, q.y) < 0.1:
 				rumah_ada.append(Rect2(q - u / 2, u))
 				return Vector3(q.x - awal.x, 0, q.y - awal.y)
 	return Vector3.ZERO
@@ -284,7 +304,7 @@ func rumah(p: Vector3, l: float, t: float, d: float):
 	var awal := w.get_child_count()
 	super.rumah(p, l, t, d)
 	if not dalam_toko:
-		pindahkan(awal, geseran(p, Vector2(l + 1.0, d + 2.0)))
+		pindahkan(awal, geseran(p, Vector2(l + 2.0, d + 3.0)))
 
 func trotoar():
 	var semua := ruas_jalan()
@@ -304,7 +324,7 @@ func trotoar():
 				for t in WILAYAH:
 					if absf(q.x - t.x) < 17.0 and absf(q.y - t.y) < 9.0:
 						terpotong = true
-				if terpotong:
+				if terpotong or di_sungai(q):
 					continue
 				for d in [[2.2, 0.0, 0.09, Color("d9cfc0"), 2], [0.3, -1.2 if sisi > 0 else 1.2, 0.2, Color("f4efe6"), 0]]:
 					var pusat: Vector2 = q + arah.orthogonal() * d[1] * (1.0 if n >= 0 else -1.0)
@@ -316,4 +336,20 @@ func trotoar():
 func kios(p: Vector3, c: Color):
 	if p.x < -101.0:
 		p.x += 48.0
+	var awal := w.get_child_count()
 	super.kios(p, c)
+	pakai(w.get_child(awal + 3), c, 1)
+	rumah_ada.append(Rect2(p.x - 2.8, p.z - 2.0, 5.6, 4.0))
+
+func kotak_ruang(l: Vector2) -> Rect2:
+	return Rect2(l - Vector2(8, 9), Vector2(16, 18))
+
+# semak tidak boleh tumbuh di dalam ruangan
+func semak(p: Vector3):
+	for l in LETAK:
+		if kotak_ruang(l).has_point(Vector2(p.x, p.z)):
+			return
+	super.semak(p)
+
+func di_sungai(_q: Vector2) -> bool:
+	return false

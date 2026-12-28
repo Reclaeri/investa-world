@@ -64,22 +64,25 @@ const KOSONG = [Rect2(-6,-13,12,11), Rect2(-5,9,10,10), Rect2(94,28,12,10), Rect
 const AIR_DESA = """
 float riak(vec2 p, vec2 v, float fase) {
 	vec2 q = p - v * (fase - 0.5) * 3.0;
-	return halus(q * 1.45) * 0.65 + halus(q * 3.1 + vec2(0.0, TIME * 0.24)) * 0.35;
+	return halus(q * 0.35) * 0.65 + halus(q * 0.9 + vec2(0.0,TIME * 0.14)) * 0.35;
+}
+float ombak_desa(vec2 p,vec2 v,float t) {
+	return mix(riak(p,v,t),riak(p,v,fract(t+0.5)),abs(t*2.0-1.0));
 }
 void air_desa(vec2 p, vec2 arah, float s, out vec3 warna, out vec3 normal_air) {
 	float dangkal = smoothstep(2.5,5.6,s);
 	vec2 v = arah * mix(1.65,0.48,dangkal);
 	float t = fract(TIME / 3.0);
-	float n = mix(riak(p,v,t),riak(p,v,fract(t+0.5)),abs(t*2.0-1.0));
+	float n = ombak_desa(p,v,t);
 	vec2 pusaran = (p - vec2(42.5,-3.55))*vec2(-1.0,1.0);
 	float jejak = smoothstep(-0.8,0.2,pusaran.x)*(1.0-smoothstep(0.0,6.0,pusaran.x));
 	jejak *= 1.0-smoothstep(0.3,1.2+0.12*max(pusaran.x,0.0),abs(pusaran.y));
 	float busa = (smoothstep(4.65,5.55,s)*0.56 + jejak*0.93)*smoothstep(0.43,0.69,n);
-	float kilau = smoothstep(0.66,0.80,n);
-	vec3 dasar = mix(vec3(0.035,0.24,0.34),vec3(0.18,0.49,0.44),dangkal);
-	warna = mix(dasar*(0.78+0.52*n),vec3(0.78,0.94,0.98),clamp(busa+kilau*0.46,0.0,1.0));
-	float gelombang = (n-0.5)*(0.53+jejak);
-	normal_air = normalize(vec3(arah.x*gelombang,1.0,arah.y*gelombang));
+	// Warna dan kemiringan ombak Knowledge Island, mengikuti arah arus desa.
+	vec3 dasar = mix(vec3(0.03,0.17,0.30),vec3(0.10,0.40,0.52),n);
+	warna = mix(dasar,vec3(0.75,0.88,0.92),clamp(busa+smoothstep(0.72,0.84,n)*0.6,0.0,1.0));
+	vec2 g = vec2(ombak_desa(p+vec2(0.4,0.0),v,t)-n,ombak_desa(p+vec2(0.0,0.4),v,t)-n);
+	normal_air = normalize(vec3(-g.x*1.6,1.0,-g.y*1.6));
 }
 """
 const TANAH = """shader_type spatial;
@@ -141,7 +144,7 @@ void fragment() {
 		vec3 normal_air;
 		air_desa(p,normalize(aliran),s,ALBEDO,normal_air);
 		NORMAL = mat3(VIEW_MATRIX)*normal_air;
-		ROUGHNESS = 0.19;
+		ROUGHNESS = 0.18; SPECULAR = 0.6;
 	}
 }"""
 const HELAI = """shader_type spatial;
@@ -170,7 +173,7 @@ void fragment() {
 		vec3 normal_air;
 		air_desa(w.xz,vec2(-1.0,0.0),abs(w.z-0.35),ALBEDO,normal_air);
 		NORMAL = mat3(VIEW_MATRIX)*normal_air;
-		ROUGHNESS = 0.19;
+		ROUGHNESS = 0.18; SPECULAR = 0.6;
 	} else if (lokal.y < -0.1 && c.g > c.r * 1.08 && c.g > c.b * 1.15) {
 		ALBEDO = vec3(0.24, 0.49, 0.115) * (0.93 + 0.14 * halus(w.xz * vec2(14.0, 6.0)));
 	}
@@ -322,6 +325,32 @@ func tembok(pos: Vector3, ukuran: Vector3) -> StaticBody3D:
 	add_child(s)
 	return s
 
+# Dasar sungai menurun dari tepian ke tengah. Satu kisi juga mencakup
+# tanah datar di luar sungai. Hanya hitung sampel dekat tiap ruas.
+func dasar_sungai():
+	var kisi := HeightMapShape3D.new()
+	kisi.map_width = 401
+	kisi.map_depth = 401
+	var data := PackedFloat32Array()
+	data.resize(401*401)
+	data.fill(-0.05)
+	for i in SUNGAI_ALUR.size():
+		var j = SUNGAI_ALUR[i]
+		var a = Vector2(8,0.35) if i == 0 else Vector2(j[0],j[1])
+		var b = Vector2(j[2],j[3])
+		for z in range(maxi(-200,floori(minf(a.y,b.y))-6),mini(200,ceili(maxf(a.y,b.y))+6)+1):
+			for x in range(maxi(-200,floori(minf(a.x,b.x))-6),mini(200,ceili(maxf(a.x,b.x))+6)+1):
+				var p = Vector2(x,z)
+				var d = p.distance_to(Geometry2D.get_closest_point_to_segment(p,a,b))
+				var idx = (z+200)*401+x+200
+				data[idx] = minf(data[idx],-0.05-1.14*(1.0-smoothstep(2.2,5.55,d)))
+	kisi.map_data = data
+	var dasar = StaticBody3D.new()
+	var bentuk = CollisionShape3D.new()
+	bentuk.shape = kisi
+	dasar.add_child(bentuk)
+	add_child(dasar)
+
 func bangun_dunia():
 	var tanah = ShaderMaterial.new()
 	tanah.shader = Shader.new()
@@ -338,8 +367,8 @@ func bangun_dunia():
 	tanah.set_shader_parameter("sungai", alur)
 	# tanah dibuat berlubang di lokasi diorama jembatan (x 9..35, z -15..11)
 	for d in [[-95.5, 0, 209, 400], [117.5, 0, 165, 400], [22, -107.5, 26, 185], [22, 105.5, 26, 189]]:
-		balok(Vector3(d[0], -0.55, d[1]), Vector3(d[2], 1, d[3]), Color.WHITE, true).material_override = tanah
-	tembok(Vector3(22, -0.5, -2), Vector3(26, 1.1, 26))
+		balok(Vector3(d[0], -0.55, d[1]), Vector3(d[2], 1, d[3]), Color.WHITE).material_override = tanah
+	dasar_sungai()
 	model(load(BALAI), Vector3(0, 4.55, -19), 7)
 	tembok(Vector3(0, 3, -20), Vector3(12, 6, 8))
 	var rumah_rina = preload("res://scripts/kindness/rumah_rina.gd").new()
@@ -701,6 +730,7 @@ func pemandangan(tanah: Material):
 func titian(pusat: Vector2, lintang: Vector2):
 	var g = Node3D.new()
 	g.position = Vector3(pusat.x, 0, pusat.y)
+	tembok(g.position,Vector3(14.9,0.20,4.0)).rotation.y = -lintang.angle()
 	g.rotation.y = -lintang.angle()   # sumbu x lokal = arah menyeberang
 	add_child(g)
 	for i in 23:
@@ -1213,7 +1243,7 @@ func gerak_medan(arah: Vector3, delta: float) -> Vector3:
 	var aman = di_jembatan(p)
 	if jarak > 6.1 and pemain.is_on_floor() and not aman:
 		tepi_aman = pemain.position
-	var masuk = jarak < 5.25 and pemain.position.y < 0.24 and pemain.velocity.y <= 0.0 and not aman
+	var masuk = jarak < 5.25 and pemain.position.y < -0.075 and not aman
 	badan.di_air = masuk
 	if not masuk:
 		badan.position.y = move_toward(badan.position.y,0.0,delta*5.0)
@@ -1232,11 +1262,11 @@ func gerak_medan(arah: Vector3, delta: float) -> Vector3:
 		return Vector3.ZERO
 	var dalam = 1.0-smoothstep(2.3,5.25,jarak)
 	var arus = Vector3(alir.x,0,alir.y).normalized()
-	var tinggi_air = -0.3-0.55*dalam+0.065*sin(lama_hanyut*5)
+	var tinggi_air = 0.055*dalam*sin(lama_hanyut*5)
 	badan.position.y = move_toward(badan.position.y,tinggi_air,delta*4.0)
 	ciprat -= delta
 	if ciprat <= 0.0:
-		Ternak.serpihan(self,pemain.position+Vector3.UP*0.1,Color("bceefa"),18 if lama_hanyut < 0.1 else 5,Vector3.UP+arus*0.6)
+		Ternak.serpihan(self,Vector3(p.x,0.04,p.y),Color("bceefa"),18 if lama_hanyut < 0.1 else 5,Vector3.UP+arus*0.6)
 		ciprat = 0.36
 	return arus*lerpf(1.6,5.8,dalam)+arah*lerpf(5.0,2.8,dalam)
 
