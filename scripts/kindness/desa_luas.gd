@@ -28,17 +28,11 @@ func bangun():
 	for d in [["Sawah →", Vector3(44, 4, 20)], ["Kebun ↓", Vector3(3, 4, 62)], ["← Peternakan", Vector3(-40, 4, 10)]]:
 		w.papan(d[0], d[1], Color.WHITE, 48)
 
-func lumbung(p: Vector3, warna: Color):
-	b(p + Vector3(0, 3, 0), Vector3(12, 6, 9), warna, true)
-	atap(p + Vector3(0, 7.5, 0), Vector3(14, 3, 10), Color("7a3b2a"))
-	b(p + Vector3(0, 2, 4.55), Vector3(4, 4, 0.15), Color("fff1d0"))
-
-	for sisi in [-1,1]:
-		b(p+Vector3(sisi,2,4.7),Vector3(1.85,3.86,0.12),Color("98472d"))
-		b(p+Vector3(sisi,2,4.8),Vector3(0.17,4.16,0.1),Color("ffecbf")).rotation.z = -sisi*0.44
-		for i in 3:
-			b(p+Vector3(sisi*(3+i),3,4.56),Vector3(0.18,5.9,0.15),Color("fcd598"))
-	b(p+Vector3(0,5,4.6),Vector3(4.6,0.22,0.32),Color("fff0ce"))
+func lumbung(id: int, warna: Color):
+	var bangunan = preload("res://scripts/kindness/lumbung.gd").new()
+	w.add_child(bangunan)
+	bangunan.bangun(w,id,warna)
+	w.lumbung.append(bangunan)
 
 # Satu MultiMesh per jenis untuk semua petak.
 func tanam(data: Array, bulat: bool):
@@ -124,7 +118,7 @@ func sawah():
 						daun.append([Transform3D(rot*Basis(Vector3.BACK,-0.5)*Basis.from_scale(Vector3(0.4,0.08,0.14)),ujung+arah*0.14),Color("ffce44") if k%2 else Color("ffe380")])
 	tanam(batang,false)
 	tanam(daun,true)
-	lumbung(Vector3(178, 0, 40), Color("c4553a"))
+	lumbung(0, Color("c4553a"))
 	# orang-orangan sawah
 	for p in [Vector3(114, 0, 8), Vector3(154, 0, 8)]:
 		b(p + Vector3(0, 1.5, 0), Vector3(0.25, 3, 0.25), KAYU)
@@ -136,7 +130,7 @@ func kebun():
 	preload("res://scripts/kindness/tanaman_kebun.gd").new().bangun(w)
 	for j in 4:
 		b(Vector3(-19.1,0.025,113+j*4.5),Vector3(36.4,0.1,2.36),Color("805635"))
-	lumbung(Vector3(66, 0, 112), Color("d9a05b"))
+	lumbung(1, Color("d9a05b"))
 
 func pagar(tengah: Vector3, lebar: float, dalam: float, buka: int):
 	# buka: sisi terbuka menghadap jalan (+1 = +z, -1 = -z)
@@ -176,7 +170,7 @@ func hewan(jenis: String, p: Vector3):
 	w.pejalan.append({"node": n, "pusat": p, "r": r.randf_range(1.5, 3.5), "fase": r.randf() * TAU, "laju": r.randf_range(0.2, 0.45)})
 
 func peternakan():
-	lumbung(Vector3(-176, 0, -34), Color("b8432f"))
+	lumbung(2, Color("b8432f"))
 	pagar(Vector3(-128, 0, -24), 30, 24, 1)
 	pagar(Vector3(-162, 0, 24), 27, 24, -1)
 	pagar(Vector3(-126, 0, 24), 21, 18, -1)

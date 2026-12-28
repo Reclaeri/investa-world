@@ -552,7 +552,7 @@ func _unhandled_input(e):
 	if e is InputEventMouseMotion and e.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT) and not terkunci:
 		pivot.rotation.y -= e.relative.x * 0.005
 		miringkan(-e.relative.y * 0.005)
-	if e is InputEventKey and e.pressed and e.physical_keycode == KEY_F:
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F:
 		buka_misi()
 	if e is InputEventKey and e.pressed and e.physical_keycode == KEY_F11:
 		if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:

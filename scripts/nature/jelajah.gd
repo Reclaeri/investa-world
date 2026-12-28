@@ -1,0 +1,296 @@
+extends RefCounted
+
+# Peta, material permukaan, dan penempatan vegetasi berbagi koordinat yang sama.
+const BATAS=Vector2(270,230)
+const UKURAN=Vector2(560,480)
+const UTAMA=[
+	[-68,0,68,0],[-68,32,68,32],[-36,-5,-36,49],[36,-5,36,49],
+	[0,-29,0,0],[0,0,-5.4,5],[-5.4,5,-5.4,8],[-5.4,8,0,13],
+	[0,0,5.4,5],[5.4,5,5.4,8],[5.4,8,0,13],[0,13,0,47],[-24,0,-24,-49],[48,0,48,-48],
+	[-36,-24,-24,-24],[36,-24,48,-24],[-12,25,0,25]]
+const RUTE=[
+	[[-68,0],[-94,-12],[-124,-8],[-152,0],[-157,38],[-136,79],[-108,100],[-58,112],[0,133],[50,119],[99,107],[135,83],[151,48],[153,0],[137,-47],[110,-89],[73,-113],[18,-126],[-39,-121],[-95,-104],[-133,-73],[-151,-33],[-152,0]],
+	[[-68,32],[-96,44],[-120,60],[-136,79]],
+	[[-36,49],[-52,71],[-58,112]],
+	[[0,47],[8,72],[0,102],[0,133]],
+	[[36,49],[47,81],[78,90],[99,107]],
+	[[68,32],[91,47],[127,49],[151,48]],
+	[[68,0],[104,6],[130,0],[153,0]],
+	[[48,-48],[76,-62],[110,-89]],
+	[[-24,-49],[-55,-61],[-95,-104]],
+	[[-24,-49],[-11,-80],[18,-126]],
+	[[48,-48],[31,-66],[-11,-80]],
+	[[-152,0],[-193,20],[-227,0],[-216,-56],[-177,-96],[-133,-73]],
+	[[-193,20],[-194,81],[-160,130],[-108,100]],
+	[[-95,-104],[-96,-161],[-56,-188],[0,-196],[18,-126]],
+	[[0,-196],[67,-180],[123,-154],[110,-89]],
+	[[110,-89],[179,-120],[213,-67],[228,0],[153,0]],
+	[[228,0],[213,66],[172,116],[135,83]],
+	[[172,116],[120,163],[50,194],[0,196],[0,133]],
+	[[0,196],[-82,175],[-160,130]]]
+const TEMPAT=[
+	[-152,0,"Suaka Kanopi","Hutan berlapis menyimpan air hujan di antara akar."],
+	[-95,-104,"Kubah Benih","Rumah kaca melindungi bibit dari angin dan hujan deras."],
+	[18,-126,"Observatorium","Lampu yang mengarah ke bawah menjaga langit tetap gelap."],
+	[110,-89,"Kebun Surya","Kelopak panel menangkap energi cahaya matahari."],
+	[153,0,"Menara Angin","Arah penunjuk mengikuti arah angin di pesisir."],
+	[99,107,"Taman Air","Akar tanaman di tepi kolam membantu menahan erosi."],
+	[0,133,"Mercusuar Selatan","Cahaya berkala membantu kapal mengenali pantai."],
+	[-108,100,"Hutan Pinus","Daun berbentuk jarum membantu mengurangi penguapan."],
+	[-227,0,"Teluk Bakau","Akar bakau menjadi tempat berlindung ikan kecil."],
+	[0,-196,"Arsip Utara","Bandingkan gambar dengan arsip sebelum membagikannya."],
+	[228,0,"Dermaga Timur","Kapal mengantar komponen pembangkit ke dermaga ini."],
+	[0,196,"Baterai Pesisir","Energi berlebih disimpan untuk digunakan saat malam."]]
+const BUKIT=[[0,-196,39,9],[-184,104,44,11],[142,145,40,11],[-84,-166,38,12],[183,-110,37,13],[-95,-104,43,12],[18,-126,42,14],[110,-89,43,10],[153,0,42,9],[-108,100,40,9],[-92,-48,36,11],[81,65,28,7],[-142,45,26,7],[75,-124,31,6]]
+const WARNA="16847d"
+const KREM="ffe5a4"
+var lintasan:Image
+var tanda=[]
+var d
+var rng=RandomNumberGenerator.new()
+var baling=[]
+var lampu
+func pesisir(p:Vector2)->float:
+	var u=p/BATAS
+	return u.x*u.x*u.x*u.x+u.y*u.y*u.y*u.y
+func tinggi(p:Vector2)->float:
+	var h=0.0
+	for r in BUKIT:
+		var jarak=p.distance_to(Vector2(r[0],r[1]))
+		if jarak<r[2]:h=maxf(h,r[3]*(1.-smoothstep(12.,r[2],jarak)))
+	return h-.05-3.7*smoothstep(.94,1.12,pesisir(p))
+func titik(x,z):
+	return Vector3(x,tinggi(Vector2(x,z)),z)
+func ruas(a:Vector2,b:Vector2,utama:bool):
+	var radius=3.7 if utama else 2.75
+	var awal=((a.min(b)-Vector2.ONE*4+UKURAN*.5)*3).floor()
+	var akhir=((a.max(b)+Vector2.ONE*4+UKURAN*.5)*3).ceil()
+	for x in range(int(awal.x),int(akhir.x)):
+		for z in range(int(awal.y),int(akhir.y)):
+			var p=(Vector2(x,z)+Vector2(.5,.5))/3.-UKURAN*.5
+			var nilai=1.-p.distance_to(Geometry2D.get_closest_point_to_segment(p,a,b))/radius
+			if nilai<=0:continue
+			var warna=lintasan.get_pixel(x,z)
+			if utama:warna.r=maxf(warna.r,nilai)
+			else:warna.g=maxf(warna.g,nilai)
+			lintasan.set_pixel(x,z,warna)
+func bebas(x,z):
+	if pesisir(Vector2(x,z))>.8:return false
+	var px=int((x+280)*3)
+	var py=int((z+240)*3)
+	for off in [Vector2i.ZERO,Vector2i(6,0),Vector2i(-6,0),Vector2i(0,6),Vector2i(0,-6)]:
+		var c=lintasan.get_pixel(px+off.x,py+off.y)
+		if c.r+c.g>0:return false
+	return true
+func bangun(dunia):
+	d=dunia
+	rng.seed=3108
+	lintasan=Image.create(1680,1440,false,Image.FORMAT_RG8)
+	for j in UTAMA:ruas(Vector2(j[0],j[1]),Vector2(j[2],j[3]),true)
+	for r in RUTE:
+		for i in range(1,r.size()):ruas(Vector2(r[i-1][0],r[i-1][1]),Vector2(r[i][0],r[i][1]),false)
+	var permukaan=PlaneMesh.new()
+	permukaan.size=UKURAN
+	permukaan.subdivide_width=279
+	permukaan.subdivide_depth=239
+	var arr=permukaan.get_mesh_arrays()
+	var v:PackedVector3Array=arr[Mesh.ARRAY_VERTEX]
+	var n:PackedVector3Array=arr[Mesh.ARRAY_NORMAL]
+	for i in v.size():
+		var q=Vector2(v[i].x,v[i].z)
+		v[i].y=tinggi(q)
+		if v[i].y>0 or pesisir(q)>.9:
+			n[i]=Vector3(tinggi(q-Vector2.RIGHT)-tinggi(q+Vector2.RIGHT),2,tinggi(q-Vector2.DOWN)-tinggi(q+Vector2.DOWN)).normalized()
+	arr[Mesh.ARRAY_VERTEX]=v
+	arr[Mesh.ARRAY_NORMAL]=n
+	var tanah=MeshInstance3D.new()
+	tanah.mesh=ArrayMesh.new()
+	tanah.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+	tanah.material_override=ShaderMaterial.new()
+	tanah.material_override.shader=preload("res://aset/nature/taman.gdshader")
+	tanah.material_override.set_shader_parameter("lintasan",ImageTexture.create_from_image(lintasan))
+	d.add_child(tanah)
+	tanah.create_trimesh_collision()
+	var laut=d.b(Vector3(0,-1.6,0),Vector3(1100,.4,1100),"48bad1",false,d)
+	laut.material_override=ShaderMaterial.new()
+	laut.material_override.shader=preload("res://aset/nature/arus.gdshader")
+	laut.material_override.set_shader_parameter("jenis",2.0)
+	for i in TEMPAT.size():lokasi(i)
+	for r in RUTE:
+		for j in range(1,r.size()):
+			var a=Vector2(r[j-1][0],r[j-1][1])
+			var b=Vector2(r[j][0],r[j][1])
+			var q=a.lerp(b,.5)+(b-a).normalized().orthogonal()*3.4
+			var p=titik(q.x,q.y)
+			d.b(p+Vector3.UP*.64,Vector3(.26,1.55,.26),d.BESI)
+			d.b(p+Vector3.UP*1.4,Vector3(.36,.42,.36),KREM).material_override=d.w.jam.lampu_bahan
+	for i in 105:
+		var a=i*TAU/105
+		var q=Vector2(cos(a),sin(a))
+		q=BATAS*Vector2(signf(q.x)*sqrt(absf(q.x)),signf(q.y)*sqrt(absf(q.y)))
+		var skala=.3+absf(sin(a*13))*1.65
+		var p=titik(q.x,q.y)
+		d.bulat(p-Vector3.UP*.32,Vector3(2.4,1.6,2.7)*skala,"888879")
+	for i in 3510:
+		var x=rng.randf_range(-259,259)
+		var z=rng.randf_range(-219,219)
+		if x< -207 and absf(z+9)<11:continue
+		if absf(x)<67 and absf(z)<55 or not bebas(x,z):continue
+		var dekat=false
+		for r in TEMPAT:
+			if Vector2(x-r[0],z-r[1]).length()<24:dekat=true
+		if dekat:continue
+		var p=titik(x,z)
+		var s=rng.randf_range(.85,1.94)
+		if i%3==0:
+			if z>60 and x<0:pinus(p,s)
+			else:d.pohon(p,s)
+		elif i%3==1:
+			d.bulat(p,Vector3(2,1.55,1.8)*s,"549943")
+			for sisi in [-1,1]:d.bulat(p+Vector3(.61*sisi,.63,0)*s,Vector3.ONE*.37*s,[KREM,"ff8464"][i%2])
+		else:d.bulat(p,Vector3(1.7,1.42,1.46)*s,"939d90")
+func pinus(p,s):
+	d.b(p+Vector3.UP*s,Vector3(.53,2.3*s,.53),d.KAYU)
+	for j in 3:
+		var m=d.b(p+Vector3.UP*(2+j*1.3)*s,Vector3.ONE,["206952","338258","479b5a"][j])
+		m.mesh=CylinderMesh.new()
+		m.mesh.radial_segments=8
+		m.mesh.top_radius=.02
+		m.mesh.bottom_radius=(1.84-j*.3)*s
+		m.mesh.height=3.4*s
+func lokasi(i):
+	var a=TEMPAT[i]
+	var p=titik(a[0],a[1])
+	var nama=d.tanda(p+Vector3.UP*5,a[2],56)
+	nama.visibility_range_end=72
+	tanda.append(nama)
+	var q=p+Vector3(0,0,-8)
+	if i==2:q=p+Vector3(8,0,9)
+	for j in 19:
+		var a1=j*TAU/19
+		var dasar=p+Vector3(cos(a1)*10,0,sin(a1)*10)
+		if not bebas(dasar.x,dasar.z) or dasar.distance_to(q)<7:continue
+		d.bulat(dasar,Vector3(1.78,1.26,1.51),"539948")
+		for sisi in [-1,1]:d.bulat(dasar+Vector3(.38*sisi,.59,0),Vector3.ONE*.33,KREM if i%2 else "ff7a55")
+	match i:
+		8:
+			var air=d.b(Vector3(-238,.006,-10),Vector3(57,.15,14),"379cca",false,d)
+			air.material_override=ShaderMaterial.new()
+			air.material_override.shader=preload("res://aset/nature/arus.gdshader")
+			air.material_override.set_shader_parameter("pusat",Vector2(-238,-10))
+			air.material_override.set_shader_parameter("lebar",7.)
+			for j in 18:d.b(p+Vector3(0,.13,-.6-j*.26),Vector3(3.6,.18,.25),d.KAYU)
+			for x in [-241,-237,-234,-220,-216,-213]:
+				var akar=titik(x,-15)
+				d.pohon(akar,1.85)
+				for sisi in [-1,1]:
+					d.b(akar+Vector3(sisi*.75,1,0),Vector3(.3,2.75,.3),d.KAYU).rotation.z=sisi*.68
+		9:
+			q=p+Vector3(0,0,-9)
+			d.b(q+Vector3.UP*2.2,Vector3(13,4.4,6),d.PUTIH,true)
+			for x in range(-5,6):
+				d.b(q+Vector3(x,2.3,3.08),Vector3(.9,3.1,.15),d.BESI).material_override=d.w.jam.jendela_bahan
+			d.b(q+Vector3.UP*4.5,Vector3(15,.5,8),WARNA)
+			d.bulat(q+Vector3.UP*4.7,Vector3(5,4,5),"528fb1")
+			d.meja(p+Vector3(0,0,-2),"39cac2")
+		10:
+			for j in 61:
+				d.b(p+Vector3(j*.72,.13,0),Vector3(.7,.18,5),d.KAYU)
+				if j%5==0:
+					for sisi in [-1,1]:d.b(p+Vector3(j*.72,-.6,2.38*sisi),Vector3(.4,3,.4),d.KAYU)
+			for x in [5,9,13]:
+				for z in [-5,5]:
+					d.b(p+Vector3(x,1.4,z),Vector3(3.8,2.8,4),WARNA if x==9 else "cb6b36",true)
+					for i in 5:d.b(p+Vector3(x,1.4,z+1.6-i*.8),Vector3(3.9,2.85,.14),KREM)
+		11:
+			for x in [-8,-4,0,4,8]:
+				var m=p+Vector3(x,0,7)
+				d.b(m+Vector3.UP*2.4,Vector3(3.3,4.8,3.4),d.BESI,true)
+				for j in 4:d.b(m+Vector3(0,.85+j,-1.73),Vector3(2.6,.6,.09),WARNA).material_override=d.w.jam.jendela_bahan
+			d.meja(p+Vector3(0,0,2.7),"f2c94c")
+		0,7:
+			for sisi in [-1,1]:
+				for j in 4:
+					var dasar=p+Vector3(sisi*(6+j*1.6),0,-7+j*4)
+					dasar.y=tinggi(Vector2(dasar.x,dasar.z))
+					if i==7:pinus(dasar,1.8)
+					else:d.pohon(dasar,2.35)
+			for j in 7:
+				d.b(q+Vector3(j-3,1.7,0),Vector3(.85,3.5,.3),d.KAYU)
+				d.bulat(q+Vector3(j-3,3.65,0),Vector3(1.55,1.5,2),"54ad56")
+			d.b(q+Vector3(0,1.9,.32),Vector3(5.7,1.7,.2),WARNA,true)
+			d.tanda(q+Vector3(0,2,.6),"Jalur pinus" if i else "Suaka hutan",37)
+		1:
+			for j in range(-3,4):
+				for sisi in [-1,1]:
+					d.b(q+Vector3(j*1.5,2,sisi*3),Vector3(.12,4,.15),WARNA)
+					d.b(q+Vector3(j*1.5,4.9,sisi*1.5),Vector3(.17,.16,3.64),WARNA).rotation.x=.55*sisi
+					d.bulat(q+Vector3(j*1.43,.8,sisi*1.94),Vector3(1.3,1.8,1.25),"6cbc42")
+			for sisi in [-1,1]:
+				var kaca=d.b(q+Vector3(0,4.88,sisi*1.5),Vector3(9,.08,3.5),"88dedd",false,d)
+				kaca.rotation.x=.55*sisi
+				kaca.material_override.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+				kaca.material_override.albedo_color.a=.5
+				d.b(q+Vector3(0,.4,sisi*2),Vector3(9,.8,1.45),d.KAYU,true)
+		2:
+			d.b(q+Vector3.UP*2,Vector3(8,4,7),d.PUTIH,true)
+			d.b(q+Vector3.UP*4,Vector3(10,.5,8),WARNA)
+			d.bulat(q+Vector3.UP*4,Vector3(8.8,8.8,8.8),"4084ac")
+			for x in range(-3,4):d.b(q+Vector3(x,2,-3.55),Vector3(.8,1.9,.2),d.BESI).material_override=d.w.jam.jendela_bahan
+			for j in 4:
+				var m=d.b(q+Vector3(0,6.2+j*.9,-2-j),Vector3.ONE,d.BESI if j%2 else KREM)
+				m.mesh=CylinderMesh.new()
+				m.mesh.height=1.58
+				m.mesh.top_radius=.72+j*.16
+				m.mesh.bottom_radius=.72+j*.16
+				m.rotation.x=-.84
+		3:
+			for x in [-8,0,8]:
+				var dasar=q+Vector3(x,0,0)
+				d.b(dasar+Vector3.UP*3,Vector3(.48,6,.48),WARNA,true)
+				for j in 9:
+					var a1=j*TAU/9
+					var kelopak=d.b(dasar+Vector3(sin(a1)*2,6,cos(a1)*2),Vector3(1.32,.24,3),"3669ad")
+					kelopak.rotation=Vector3(.28,a1,0)
+				d.bulat(dasar+Vector3.UP*6,Vector3(2,1.4,2),"ffb642")
+		4,6:
+			if i==4:q=p+Vector3(8,0,0)
+			else:q=p+Vector3(0,0,8)
+			for j in 5:
+				var m=d.b(q+Vector3.UP*(1.5+j*3),Vector3.ONE,d.PUTIH if j%2==0 else "d45538")
+				m.mesh=CylinderMesh.new()
+				m.mesh.height=3
+				m.mesh.bottom_radius=2.6-j*.27
+				m.mesh.top_radius=2.33-j*.27
+			d.b(q+Vector3.UP*3,Vector3(3,6,3),d.BESI,true)
+			if i==4:
+				var rotor=Node3D.new()
+				d.add_child(rotor)
+				rotor.position=q+Vector3(0,14,2.4)
+				baling.append(rotor)
+				for j in 6:
+					var a1=j*TAU/6
+					d.b(Vector3.UP.rotated(Vector3.BACK,a1)*3.5,Vector3(.84,6,.31),KREM,false,rotor).rotation.z=a1
+			else:
+				lampu=d.bulat(q+Vector3.UP*16,Vector3.ONE*3.5,KREM,d)
+				lampu.material_override.emission_enabled=true
+				lampu.material_override.emission=Color(KREM)
+				d.b(q+Vector3.UP*18,Vector3(4.3,.5,4.3),"bc3932")
+		5:
+			q=p+Vector3(0,0,8)
+			var kolam=d.bulat(q,Vector3(26,.46,13),"35bedc",d)
+			kolam.material_override=ShaderMaterial.new()
+			kolam.material_override.shader=preload("res://aset/nature/arus.gdshader")
+			kolam.material_override.set_shader_parameter("jenis",1.0)
+			kolam.material_override.set_shader_parameter("pusat",Vector2(q.x,q.z))
+			kolam.material_override.set_shader_parameter("lebar",6.5)
+			for j in 22:
+				var a1=j*TAU/22
+				d.bulat(q+Vector3(sin(a1)*12,0,cos(a1)*6),Vector3(1.6,1.2,1.5),"969987")
+				d.bulat(q+Vector3(sin(a1)*10,.24,cos(a1)*4),Vector3(1.9,.15,1.8),"4eae69")
+	for s in [-1,1]:
+		d.b(p+Vector3(3.8*s,.65,0),Vector3(.18,1.3,.18),WARNA)
+		d.b(p+Vector3(3.8*s,1.47,0),Vector3(.51,.42,.51),KREM).material_override=d.w.jam.lampu_bahan
+func gerak(delta):
+	for k in baling:k.rotation.z+=delta*d.angin
+	if lampu:lampu.material_override.emission_energy_multiplier=1.+2.*sin(d.w.t*2.3)*sin(d.w.t*2.3) if d.w.tahap>=22 else 0.
