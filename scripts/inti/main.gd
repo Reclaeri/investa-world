@@ -52,6 +52,35 @@ static var jenjang := 0
 static var xp := 0
 static var koin := 0
 static var bintang := 0
+static var soal_tersimpan := {}
+
+static func muat_progres():
+	var cfg = ConfigFile.new()
+	selesai = {}
+	koin_diambil = {}
+	soal_tersimpan = {}
+	xp = 0
+	koin = 0
+	bintang = 0
+	if cfg.load("user://progres_%d.cfg" % jenjang) == OK:
+		selesai = cfg.get_value("global", "selesai", {})
+		koin_diambil = cfg.get_value("global", "koin_diambil", {})
+		soal_tersimpan = cfg.get_value("global", "soal", {})
+		xp = cfg.get_value("global", "xp", 0)
+		koin = cfg.get_value("global", "koin", 0)
+		bintang = cfg.get_value("global", "bintang", 0)
+
+static func simpan_progres():
+	var cfg = ConfigFile.new()
+	cfg.set_value("global", "selesai", selesai)
+	cfg.set_value("global", "koin_diambil", koin_diambil)
+	cfg.set_value("global", "soal", soal_tersimpan)
+	cfg.set_value("global", "xp", xp)
+	cfg.set_value("global", "koin", koin)
+	cfg.set_value("global", "bintang", bintang)
+	if cfg.save("user://progres_%d.cfg" % jenjang) != OK:
+		push_warning("Progres tidak dapat disimpan")
+
 var balok_jawab: Array = []
 var misi_a := 0
 var misi_n := 0
@@ -139,6 +168,8 @@ func gedung(p: Vector3, tinggi: float, warna: Color):
 				balok(p + Vector3(z, y, x), Vector3(0.1, 1.5, 1.1), Color("cfeeff"))
 
 func gerbang(p: Vector3, tujuan: int, teks: String, putar := 0.0):
+	if tujuan == 0 and lokasi > 0 and not selesai.has(lokasi):
+		return
 	var warna: Color = AREA[tujuan][2]
 	var g = Node3D.new()
 	g.position = p
@@ -271,6 +302,7 @@ func karakter(baju: Color) -> Node3D:
 
 func buat_pemain():
 	pemain = CharacterBody3D.new()
+	pemain.floor_snap_length = 0.25
 	var c = CollisionShape3D.new()
 	c.shape = CapsuleShape3D.new()
 	c.shape.height = 1.8
@@ -323,7 +355,8 @@ func buat_ui():
 	baris.position = Vector2(16, 52)
 	ui.add_child(baris)
 	if lokasi > 0:
-		tombol(baris, "Kembali ke Lobby", pindah.bind(0))
+		var kembali = tombol(baris, "Kembali ke Lobby", pindah.bind(0))
+		kembali.visible = selesai.has(lokasi)
 	else:
 		tombol(baris, "Menu Utama", get_tree().change_scene_to_file.bind("res://scenes/menu.tscn"))
 	var layar = get_viewport().get_visible_rect().size
@@ -395,6 +428,7 @@ func menu_jenjang():
 	for i in JENJANG.size():
 		tombol(panel, JENJANG[i], func():
 			jenjang = i
+			muat_progres()
 			sudah_pilih = true
 			layar_penuh()
 			tutup_panel()
@@ -422,6 +456,8 @@ func layar_penuh():
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 func pindah(i: int):
+	if i == 0 and lokasi > 0 and not selesai.has(lokasi):
+		return
 	if terkunci:
 		return
 	terkunci = true
@@ -456,7 +492,7 @@ func area_npc() -> int:
 func buka_misi():
 	var a = area_npc()
 	if a and not terkunci:
-		soal(a, 0)
+		soal(a, int(soal_tersimpan.get(a, 0)))
 
 func bersihkan():
 	for x in balok_jawab:
@@ -500,6 +536,8 @@ func jawab(a: int, n: int, p: String):
 	bunyi([523, 659, 784])
 	confetti(pemain.position)
 	if n < 2:
+		soal_tersimpan[a] = n + 1
+		simpan_progres()
 		soal(a, n + 1, "Benar! ")
 		return
 	bersihkan()
@@ -510,6 +548,12 @@ func jawab(a: int, n: int, p: String):
 		koin += 50
 		bintang += 1
 		hadiah = "+100 XP   +50 Koin   +1 Bintang"
+	soal_tersimpan.erase(a)
+	simpan_progres()
+	if not portal.has(0):
+		gerbang(Vector3(0, 0, 28), 0, "Kembali ke Lobby")
+	for tombol_ui in ui.find_children("*", "Button", true, false):
+		if tombol_ui.text == "Kembali ke Lobby": tombol_ui.show()
 	var tamat = "\nHebat, semua area sudah selesai!" if selesai.size() == 4 else ""
 	buka_panel("MISI SELESAI! ★★★\n" + hadiah + tamat)
 	tombol(panel, "Lanjut jalan-jalan", tutup_panel)
@@ -581,6 +625,7 @@ func _physics_process(delta):
 			tekan(KEY_S, KEY_DOWN, "mundur") - tekan(KEY_W, KEY_UP, "maju")).normalized()
 		arah = Vector3(input.x, 0, input.y).rotated(Vector3.UP, pivot.rotation.y)
 	var gerak = gerak_medan(arah, delta)
+	pemain.floor_constant_speed = not badan.di_air
 	pemain.velocity.x = gerak.x
 	pemain.velocity.z = gerak.z
 	pemain.velocity.y -= 25 * delta
@@ -599,6 +644,7 @@ func _physics_process(delta):
 		if c.position.distance_to(pemain.position + Vector3(0, 1, 0)) < 1.3:
 			koin += 5
 			koin_diambil[c.get_meta("id")] = true
+			simpan_progres()
 			bunyi([988, 1319])
 			koin_dunia.erase(c)
 			c.queue_free()
@@ -617,3 +663,4 @@ func miringkan(d: float):
 	var lengan: SpringArm3D = pivot.get_child(0)
 	lengan.margin = 0.3
 	lengan.rotation.x = clampf(lengan.rotation.x + d, deg_to_rad(-75), deg_to_rad(40))
+

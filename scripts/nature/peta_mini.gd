@@ -51,9 +51,9 @@ func pos(x,z):return Vector2(x,z)*skala+tengah
 func titik(p):return pos(p.x,p.z)
 func teks(p,s,u=14):
 	var font=ThemeDB.fallback_font
-	var asal=p+Vector2(-100,u*.36)
-	draw_string_outline(font,asal,s,HORIZONTAL_ALIGNMENT_CENTER,200,u,4,GELAP)
-	draw_string(font,asal,s,HORIZONTAL_ALIGNMENT_CENTER,200,u,Color.WHITE)
+	var asal=p+Vector2(-240,u*.36)
+	draw_string_outline(font,asal,s,HORIZONTAL_ALIGNMENT_CENTER,480,u,4,GELAP)
+	draw_string(font,asal,s,HORIZONTAL_ALIGNMENT_CENTER,480,u,Color.WHITE)
 func _process(_dt):
 	if besar and w.terkunci:
 		besar=false
@@ -88,7 +88,7 @@ func _draw():
 			var q=pos(a[0],a[1])
 			draw_circle(q,4,GELAP)
 			draw_circle(q,2.8,Color("87ffdb") if i in w.kunjungan else KREM)
-			teks(Vector2(clampf(q.x,72,size.x-72),q.y+15),a[2],13)
+			teks(Vector2(clampf(q.x,72,size.x-72),q.y+(-17 if abs(a[0])>195 else 17)),a[2],13)
 		teks(pos(0,-57),"Lab",13)
 		teks(pos(-49,-26),"Daur ulang",13)
 		teks(pos(46,-26),"Energi",13)

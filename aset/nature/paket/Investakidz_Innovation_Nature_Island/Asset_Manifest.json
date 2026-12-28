@@ -1,0 +1,1000 @@
+{
+  "pack": "Investakidz World \u2014 Innovation & Nature Island",
+  "units": "meters",
+  "coordinate_system": "glTF Y-up, front +Z (Godot), unit scale",
+  "unique_glb_models": 46,
+  "optional_assembly_glbs": 1,
+  "individual_png_assets": 16,
+  "triangles_unique_models": 51776,
+  "glb_models": {
+    "Digital_Detective/Computer_Workstation/00_Investigation_Workstation_Assembly.glb": {
+      "triangles": 7886,
+      "dimensions_m_XYZ_Godot": [
+        1.58,
+        1.44,
+        1.5973
+      ],
+      "root_node": "Investigation_Workstation_Assembly",
+      "component_nodes": [
+        "Computer_Mouse",
+        "Mouse_Scroll_Wheel",
+        "Mouse_Shell",
+        "Desk_Folder_1",
+        "Folder_Back_and_Papers",
+        "Folder_Cover",
+        "Desk_Folder_2",
+        "Folder_Back_and_Papers.001",
+        "Folder_Cover.001",
+        "Desk_Folder_3",
+        "Folder_Back_and_Papers.002",
+        "Folder_Cover.002",
+        "Desk_Lamp",
+        "Lamp_Base",
+        "Lamp_Lower_Arm",
+        "Lamp_Upper_Arm",
+        "Lamp_Shade",
+        "Desk_Notebook",
+        "Notebook_Cover",
+        "Notebook_Pages_and_Binding",
+        "Desktop_Monitor",
+        "Monitor_Body",
+        "Monitor_Display_Surface",
+        "Monitor_Stand",
+        "Document_Tray",
+        "Open_Document_Tray",
+        "Investigation_Desk",
+        "Desk_Frame_and_Top",
+        "Keyboard",
+        "Keyboard_Body_and_Keys",
+        "Office_Chair",
+        "Chair_Base",
+        "Chair_Swivel_Seat_and_Back"
+      ],
+      "bytes": 378340,
+      "optional_assembly": true
+    },
+    "Digital_Detective/Computer_Workstation/01_Investigation_Desk.glb": {
+      "triangles": 572,
+      "dimensions_m_XYZ_Godot": [
+        1.58,
+        0.74,
+        0.78
+      ],
+      "root_node": "Investigation_Desk",
+      "component_nodes": [
+        "Desk_Frame_and_Top"
+      ],
+      "bytes": 34492,
+      "optional_assembly": false
+    },
+    "Digital_Detective/Computer_Workstation/02_Desktop_Monitor.glb": {
+      "triangles": 254,
+      "dimensions_m_XYZ_Godot": [
+        0.62,
+        0.7,
+        0.25
+      ],
+      "root_node": "Desktop_Monitor",
+      "component_nodes": [
+        "Monitor_Body",
+        "Monitor_Display_Surface",
+        "Monitor_Stand"
+      ],
+      "bytes": 16604,
+      "optional_assembly": false
+    },
+    "Digital_Detective/Computer_Workstation/03_Keyboard.glb": {
+      "triangles": 2596,
+      "dimensions_m_XYZ_Godot": [
+        0.43,
+        0.059,
+        0.16
+      ],
+      "root_node": "Keyboard",
+      "component_nodes": [
+        "Keyboard_Body_and_Keys"
+      ],
+      "bytes": 155444,
+      "optional_assembly": false
+    },
+    "Digital_Detective/Computer_Workstation/04_Computer_Mouse.glb": {
+      "triangles": 332,
+      "dimensions_m_XYZ_Godot": [
+        0.082,
+        0.053,
+        0.124
+      ],
+      "root_node": "Computer_Mouse",
+      "component_nodes": [
+        "Mouse_Scroll_Wheel",
+        "Mouse_Shell"
+      ],
+      "bytes": 11304,
+      "optional_assembly": false
+    },
+    "Digital_Detective/Computer_Workstation/05_Office_Chair.glb": {
+      "triangles": 1324,
+      "dimensions_m_XYZ_Godot": [
+        0.5078,
+        0.922,
+        0.5945
+      ],
+      "root_node": "Office_Chair",
+      "component_nodes": [
+        "Chair_Base",
+        "Chair_Swivel_Seat_and_Back"
+      ],
+      "bytes": 50068,
+      "optional_assembly": false
+    },
+    "Digital_Detective/Computer_Workstation/06_Desk_Lamp.glb": {
+      "triangles": 972,
+      "dimensions_m_XYZ_Godot": [
+        0.195,
+        0.3847,
+        0.287
+      ],
+      "root_node": "Desk_Lamp",
+      "component_nodes": [
+        "Lamp_Base",
+        "Lamp_Lower_Arm",
+        "Lamp_Upper_Arm",
+        "Lamp_Shade"
+      ],
+      "bytes": 27884,
+      "optional_assembly": false
+    },
+    "Digital_Detective/Computer_Workstation/07_Document_Tray.glb": {
+      "triangles": 220,
+      "dimensions_m_XYZ_Godot": [
+        0.3,
+        0.085,
+        0.35
+      ],
+      "root_node": "Document_Tray",
+      "component_nodes": [
+        "Open_Document_Tray"
+      ],
+      "bytes": 13984,
+      "optional_assembly": false
+    },
+    "Digital_Detective/Computer_Workstation/08_Desk_Folder_1.glb": {
+      "triangles": 288,
+      "dimensions_m_XYZ_Godot": [
+        0.21,
+        0.0435,
+        0.29
+      ],
+      "root_node": "Desk_Folder_1",
+      "component_nodes": [
+        "Folder_Back_and_Papers",
+        "Folder_Cover"
+      ],
+      "bytes": 19576,
+      "optional_assembly": false
+    },
+    "Digital_Detective/Computer_Workstation/09_Desk_Folder_2.glb": {
+      "triangles": 288,
+      "dimensions_m_XYZ_Godot": [
+        0.21,
+        0.0435,
+        0.29
+      ],
+      "root_node": "Desk_Folder_2",
+      "component_nodes": [
+        "Folder_Back_and_Papers.001",
+        "Folder_Cover.001"
+      ],
+      "bytes": 19792,
+      "optional_assembly": false
+    },
+    "Digital_Detective/Computer_Workstation/10_Desk_Folder_3.glb": {
+      "triangles": 288,
+      "dimensions_m_XYZ_Godot": [
+        0.21,
+        0.0435,
+        0.29
+      ],
+      "root_node": "Desk_Folder_3",
+      "component_nodes": [
+        "Folder_Back_and_Papers.002",
+        "Folder_Cover.002"
+      ],
+      "bytes": 19988,
+      "optional_assembly": false
+    },
+    "Digital_Detective/Computer_Workstation/11_Desk_Notebook.glb": {
+      "triangles": 752,
+      "dimensions_m_XYZ_Godot": [
+        0.1705,
+        0.0475,
+        0.23
+      ],
+      "root_node": "Desk_Notebook",
+      "component_nodes": [
+        "Notebook_Cover",
+        "Notebook_Pages_and_Binding"
+      ],
+      "bytes": 23888,
+      "optional_assembly": false
+    },
+    "Digital_Detective/Investigation_Board/01_Investigation_Board_Evidence_Set.glb": {
+      "triangles": 4612,
+      "dimensions_m_XYZ_Godot": [
+        1.84,
+        1.913,
+        0.7035
+      ],
+      "root_node": "Freestanding_Investigation_Board",
+      "component_nodes": [
+        "Board_Frame_Cork_Stand_and_Shelf",
+        "Connecting_String_01",
+        "Connecting_String_02",
+        "Connecting_String_03",
+        "Connecting_String_04",
+        "Connecting_String_05",
+        "Connecting_String_06",
+        "Document_Sheet_01",
+        "Document_Sheet_01_Cardstock",
+        "Document_Sheet_01_Display_Surface",
+        "Document_Sheet_02",
+        "Document_Sheet_02_Cardstock",
+        "Document_Sheet_02_Display_Surface",
+        "Evidence_Pin_01",
+        "Evidence_Pin_02",
+        "Evidence_Pin_03",
+        "Evidence_Pin_04",
+        "Evidence_Pin_05",
+        "Evidence_Pin_06",
+        "Evidence_Pin_07",
+        "Evidence_Pin_08",
+        "Evidence_Pin_09",
+        "Evidence_Pin_10",
+        "Note_Card_01",
+        "Note_Card_01_Cardstock",
+        "Note_Card_01_Display_Surface",
+        "Note_Card_02",
+        "Note_Card_02_Cardstock",
+        "Note_Card_02_Display_Surface",
+        "Note_Card_03",
+        "Note_Card_03_Cardstock",
+        "Note_Card_03_Display_Surface",
+        "Note_Card_04",
+        "Note_Card_04_Cardstock",
+        "Note_Card_04_Display_Surface",
+        "Photo_Card_01",
+        "Photo_Card_01_Cardstock",
+        "Photo_Card_01_Display_Surface",
+        "Photo_Card_02",
+        "Photo_Card_02_Cardstock",
+        "Photo_Card_02_Display_Surface",
+        "Photo_Card_03",
+        "Photo_Card_03_Cardstock",
+        "Photo_Card_03_Display_Surface",
+        "Photo_Card_04",
+        "Photo_Card_04_Cardstock",
+        "Photo_Card_04_Display_Surface",
+        "Shelf_Folder_01",
+        "Folder_Back_and_Papers.003",
+        "Folder_Cover.003",
+        "Shelf_Folder_02",
+        "Folder_Back_and_Papers.004",
+        "Folder_Cover.004",
+        "Shelf_Magnifying_Glass",
+        "Magnifier_Frame_and_Lens"
+      ],
+      "bytes": 199616,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Connectors/01_Straight_Connector.glb": {
+      "triangles": 464,
+      "dimensions_m_XYZ_Godot": [
+        0.494,
+        0.1235,
+        0.19
+      ],
+      "root_node": "Straight_Connector",
+      "component_nodes": [
+        "Connector_Energy_Flow_Channel",
+        "Connector_Rounded_Body"
+      ],
+      "bytes": 24720,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Connectors/02_Corner_Connector.glb": {
+      "triangles": 464,
+      "dimensions_m_XYZ_Godot": [
+        0.342,
+        0.1235,
+        0.342
+      ],
+      "root_node": "Corner_Connector",
+      "component_nodes": [
+        "Connector_Energy_Flow_Channel.001",
+        "Connector_Rounded_Body.001"
+      ],
+      "bytes": 24736,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Connectors/03_Three_Way_Connector.glb": {
+      "triangles": 596,
+      "dimensions_m_XYZ_Godot": [
+        0.494,
+        0.1235,
+        0.342
+      ],
+      "root_node": "Three_Way_Connector",
+      "component_nodes": [
+        "Connector_Energy_Flow_Channel.002",
+        "Connector_Rounded_Body.002"
+      ],
+      "bytes": 32444,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Connectors/04_Four_Way_Connector.glb": {
+      "triangles": 728,
+      "dimensions_m_XYZ_Godot": [
+        0.494,
+        0.1235,
+        0.494
+      ],
+      "root_node": "Four_Way_Connector",
+      "component_nodes": [
+        "Connector_Energy_Flow_Channel.003",
+        "Connector_Rounded_Body.003"
+      ],
+      "bytes": 40148,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Connectors/05_Short_Decorative_Cable.glb": {
+      "triangles": 548,
+      "dimensions_m_XYZ_Godot": [
+        0.47,
+        0.1195,
+        0.226
+      ],
+      "root_node": "Short_Decorative_Cable",
+      "component_nodes": [
+        "Cable_Energy_Flow_Channel",
+        "Virtual_Cable_Body"
+      ],
+      "bytes": 16448,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Connectors/06_Long_Decorative_Cable.glb": {
+      "triangles": 548,
+      "dimensions_m_XYZ_Godot": [
+        0.75,
+        0.1195,
+        0.266
+      ],
+      "root_node": "Long_Decorative_Cable",
+      "component_nodes": [
+        "Cable_Energy_Flow_Channel.001",
+        "Virtual_Cable_Body.001"
+      ],
+      "bytes": 16432,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Connectors/07_Energy_Source_Socket.glb": {
+      "triangles": 1088,
+      "dimensions_m_XYZ_Godot": [
+        0.29,
+        0.159,
+        0.29
+      ],
+      "root_node": "Energy_Source_Socket",
+      "component_nodes": [
+        "Socket_Body",
+        "Socket_Glow_Channel"
+      ],
+      "bytes": 25260,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Connectors/08_Energy_Destination_Socket.glb": {
+      "triangles": 1088,
+      "dimensions_m_XYZ_Godot": [
+        0.29,
+        0.159,
+        0.29
+      ],
+      "root_node": "Energy_Destination_Socket",
+      "component_nodes": [
+        "Socket_Body.001",
+        "Socket_Glow_Channel.001"
+      ],
+      "bytes": 25280,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Energy_Control_Station/01_Energy_Control_Console.glb": {
+      "triangles": 3584,
+      "dimensions_m_XYZ_Godot": [
+        1.53,
+        1.915,
+        0.805
+      ],
+      "root_node": "Energy_Control_Console",
+      "component_nodes": [
+        "Allocation_Indicator_Light_1",
+        "Allocation_Indicator_Light_2",
+        "Allocation_Indicator_Light_3",
+        "Allocation_Indicator_Light_4",
+        "Allocation_Switch_1_Recess",
+        "Allocation_Switch_1_Rocker",
+        "Allocation_Switch_2_Recess",
+        "Allocation_Switch_2_Rocker",
+        "Allocation_Switch_3_Recess",
+        "Allocation_Switch_3_Rocker",
+        "Allocation_Switch_4_Recess",
+        "Allocation_Switch_4_Rocker",
+        "Console_Body_Base_and_Monitor_Bezel",
+        "Energy_Main_Monitor_Display",
+        "Energy_Meter_Face",
+        "Energy_Meter_Rotating_Needle",
+        "Energy_Status_Panel_Casing",
+        "Energy_Status_Panel_Display",
+        "Knob_1_Base",
+        "Knob_2_Base",
+        "Knob_3_Base",
+        "Rotating_Control_Knob_1",
+        "Rotating_Control_Knob_2",
+        "Rotating_Control_Knob_3"
+      ],
+      "bytes": 160680,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Energy_Control_Station/02_Battery_Storage_Cabinet.glb": {
+      "triangles": 936,
+      "dimensions_m_XYZ_Godot": [
+        0.65,
+        1.235,
+        0.594
+      ],
+      "root_node": "Battery_Storage_Cabinet",
+      "component_nodes": [
+        "Battery_Cabinet_Body",
+        "Battery_Charge_Segment_01",
+        "Battery_Charge_Segment_02",
+        "Battery_Charge_Segment_03",
+        "Battery_Charge_Segment_04",
+        "Battery_Charge_Segment_05",
+        "Battery_Status_Light_1",
+        "Battery_Status_Light_2",
+        "Battery_Status_Light_3"
+      ],
+      "bytes": 49684,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Energy_Network_Miniatures/01_Miniature_Solar_Farm.glb": {
+      "triangles": 908,
+      "dimensions_m_XYZ_Godot": [
+        0.61,
+        0.3199,
+        0.619
+      ],
+      "root_node": "Mini_Solar_Farm",
+      "component_nodes": [
+        "Connection_Point_Glow",
+        "Connection_Point_Mount",
+        "Miniature_Neutral_Base",
+        "Miniature_Solar_Farm"
+      ],
+      "bytes": 46636,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Energy_Network_Miniatures/02_Miniature_Wind_Turbine.glb": {
+      "triangles": 1720,
+      "dimensions_m_XYZ_Godot": [
+        0.61,
+        0.8639,
+        0.619
+      ],
+      "root_node": "Mini_Wind_Turbine",
+      "component_nodes": [
+        "Connection_Point_Glow.001",
+        "Connection_Point_Mount.001",
+        "Miniature_Neutral_Base.001",
+        "Turbine_Assembly",
+        "Turbine_Generator_Housing.001",
+        "Turbine_Rotor_Pivot.001",
+        "Turbine_Rotor_Blade_01.001",
+        "Turbine_Rotor_Blade_02.001",
+        "Turbine_Rotor_Blade_03.001",
+        "Turbine_Rotor_Hub.001",
+        "Turbine_Tower.001"
+      ],
+      "bytes": 73740,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Energy_Network_Miniatures/03_Miniature_Battery_Storage.glb": {
+      "triangles": 740,
+      "dimensions_m_XYZ_Godot": [
+        0.61,
+        0.52,
+        0.619
+      ],
+      "root_node": "Mini_Battery_Storage_Building",
+      "component_nodes": [
+        "Connection_Point_Glow.002",
+        "Connection_Point_Mount.002",
+        "Miniature_Battery_Storage",
+        "Miniature_Neutral_Base.002"
+      ],
+      "bytes": 38220,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Energy_Network_Miniatures/04_Miniature_Digital_Laboratory.glb": {
+      "triangles": 1072,
+      "dimensions_m_XYZ_Godot": [
+        0.61,
+        0.6825,
+        0.619
+      ],
+      "root_node": "Mini_Digital_Laboratory",
+      "component_nodes": [
+        "Connection_Point_Glow.003",
+        "Connection_Point_Mount.003",
+        "Miniature_Digital_Lab",
+        "Miniature_Neutral_Base.003"
+      ],
+      "bytes": 50788,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Energy_Network_Miniatures/05_Miniature_Recycling_Center.glb": {
+      "triangles": 904,
+      "dimensions_m_XYZ_Godot": [
+        0.61,
+        0.5654,
+        0.619
+      ],
+      "root_node": "Mini_Recycling_Center",
+      "component_nodes": [
+        "Connection_Point_Glow.004",
+        "Connection_Point_Mount.004",
+        "Miniature_Neutral_Base.004",
+        "Miniature_Recycling_Center"
+      ],
+      "bytes": 48688,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Energy_Network_Miniatures/06_Miniature_Village_House.glb": {
+      "triangles": 1288,
+      "dimensions_m_XYZ_Godot": [
+        0.61,
+        0.59,
+        0.619
+      ],
+      "root_node": "Mini_Village_House",
+      "component_nodes": [
+        "Connection_Point_Glow.005",
+        "Connection_Point_Mount.005",
+        "Miniature_Neutral_Base.005",
+        "Miniature_Village_House"
+      ],
+      "bytes": 57232,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Energy_Network_Miniatures/07_Miniature_Park_Lamp.glb": {
+      "triangles": 1012,
+      "dimensions_m_XYZ_Godot": [
+        0.61,
+        0.7125,
+        0.619
+      ],
+      "root_node": "Mini_Park_Lamp",
+      "component_nodes": [
+        "Connection_Point_Glow.006",
+        "Connection_Point_Mount.006",
+        "Miniature_Neutral_Base.006",
+        "Miniature_Park_Lamp"
+      ],
+      "bytes": 34176,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Energy_Network_Miniatures/08_Miniature_Energy_Control_Center.glb": {
+      "triangles": 988,
+      "dimensions_m_XYZ_Godot": [
+        0.61,
+        0.586,
+        0.619
+      ],
+      "root_node": "Mini_Energy_Control_Center",
+      "component_nodes": [
+        "Connection_Point_Glow.007",
+        "Connection_Point_Mount.007",
+        "Miniature_Energy_Control_Center",
+        "Miniature_Neutral_Base.007"
+      ],
+      "bytes": 45020,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Generator/01_Virtual_Generator_Assembly.glb": {
+      "triangles": 5236,
+      "dimensions_m_XYZ_Godot": [
+        0.94,
+        0.9119,
+        0.86
+      ],
+      "root_node": "Virtual_Generator_Assembly",
+      "component_nodes": [
+        "Generator_Central_Axle",
+        "Generator_Core",
+        "Generator_Coupling",
+        "Generator_Housing",
+        "Generator_Large_Gear",
+        "Generator_Mounting_Base",
+        "Generator_Removable_Protective_Cover",
+        "Generator_Small_Gear"
+      ],
+      "bytes": 171600,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Solar_Panel/01_Interactive_Solar_Panel_Station.glb": {
+      "triangles": 3692,
+      "dimensions_m_XYZ_Godot": [
+        1.726,
+        1.1817,
+        1.124
+      ],
+      "root_node": "Interactive_Solar_Panel_Station",
+      "component_nodes": [
+        "Solar_Adjustable_Support_Stand",
+        "Solar_Angle_Adjustment_Handle",
+        "Solar_Control_Box",
+        "Solar_Control_Button",
+        "Solar_Control_Display_Surface",
+        "Solar_Hinge_End_Caps",
+        "Solar_Panel_Hinge",
+        "Solar_Cell_Division_Grid",
+        "Solar_Cell_Surface_Dirt_Overlay_UV",
+        "Solar_Panel_Frame",
+        "Solar_Station_Ground_Base"
+      ],
+      "bytes": 198896,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Technician_Workshop/01_Technician_Workbench.glb": {
+      "triangles": 572,
+      "dimensions_m_XYZ_Godot": [
+        1.53,
+        0.76,
+        0.82
+      ],
+      "root_node": "Technician_Workbench",
+      "component_nodes": [
+        "Desk_Frame_and_Top.001"
+      ],
+      "bytes": 36108,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Technician_Workshop/02_Diagnostic_Tablet.glb": {
+      "triangles": 342,
+      "dimensions_m_XYZ_Godot": [
+        0.265,
+        0.178,
+        0.064
+      ],
+      "root_node": "Diagnostic_Tablet",
+      "component_nodes": [
+        "Diagnostic_Tablet_Action_Button",
+        "Diagnostic_Tablet_Body",
+        "Diagnostic_Tablet_Display_Surface"
+      ],
+      "bytes": 21684,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Technician_Workshop/03_Solar_Panel_Cleaning_Brush.glb": {
+      "triangles": 1368,
+      "dimensions_m_XYZ_Godot": [
+        0.22,
+        0.3075,
+        0.062
+      ],
+      "root_node": "Solar_Panel_Cleaning_Brush",
+      "component_nodes": [
+        "Brush_Handle_and_Soft_Bristles"
+      ],
+      "bytes": 78592,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Technician_Workshop/04_Toolbox.glb": {
+      "triangles": 532,
+      "dimensions_m_XYZ_Godot": [
+        0.424,
+        0.3068,
+        0.309
+      ],
+      "root_node": "Technician_Toolbox",
+      "component_nodes": [
+        "Toolbox_Base_Reinforcement",
+        "Toolbox_Hinged_Lid",
+        "Toolbox_Latch_Left",
+        "Toolbox_Latch_Right",
+        "Toolbox_Open_Body"
+      ],
+      "bytes": 31908,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Technician_Workshop/05_Component_Tray.glb": {
+      "triangles": 220,
+      "dimensions_m_XYZ_Godot": [
+        0.4,
+        0.055,
+        0.32
+      ],
+      "root_node": "Component_Tray",
+      "component_nodes": [
+        "Rounded_Open_Component_Tray"
+      ],
+      "bytes": 14004,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Technician_Workshop/06_Replacement_Gear_Large.glb": {
+      "triangles": 1248,
+      "dimensions_m_XYZ_Godot": [
+        0.1864,
+        0.0539,
+        0.188
+      ],
+      "root_node": "Replacement_Gear_01",
+      "component_nodes": [
+        "Gear_Rotating_Mesh"
+      ],
+      "bytes": 43252,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Technician_Workshop/07_Replacement_Gear_Medium.glb": {
+      "triangles": 1152,
+      "dimensions_m_XYZ_Godot": [
+        0.1345,
+        0.0409,
+        0.1345
+      ],
+      "root_node": "Replacement_Gear_02",
+      "component_nodes": [
+        "Gear_Rotating_Mesh.001"
+      ],
+      "bytes": 38848,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Technician_Workshop/08_Replacement_Gear_Small.glb": {
+      "triangles": 1056,
+      "dimensions_m_XYZ_Godot": [
+        0.0885,
+        0.0369,
+        0.09
+      ],
+      "root_node": "Replacement_Gear_03",
+      "component_nodes": [
+        "Gear_Rotating_Mesh.002"
+      ],
+      "bytes": 34428,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Technician_Workshop/09_Replacement_Axle.glb": {
+      "triangles": 292,
+      "dimensions_m_XYZ_Godot": [
+        0.245,
+        0.072,
+        0.072
+      ],
+      "root_node": "Replacement_Axle",
+      "component_nodes": [
+        "Axle_Rotating_Mesh"
+      ],
+      "bytes": 9200,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Technician_Workshop/10_Virtual_Connector_Module_1.glb": {
+      "triangles": 176,
+      "dimensions_m_XYZ_Godot": [
+        0.12,
+        0.088,
+        0.2
+      ],
+      "root_node": "Virtual_Connector_Module_1",
+      "component_nodes": [
+        "Module_Body",
+        "Module_Energy_Strip"
+      ],
+      "bytes": 12768,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Technician_Workshop/11_Virtual_Connector_Module_2.glb": {
+      "triangles": 176,
+      "dimensions_m_XYZ_Godot": [
+        0.12,
+        0.088,
+        0.2
+      ],
+      "root_node": "Virtual_Connector_Module_2",
+      "component_nodes": [
+        "Module_Body.001",
+        "Module_Energy_Strip.001"
+      ],
+      "bytes": 12784,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Technician_Workshop/12_Adjustable_Task_Lamp.glb": {
+      "triangles": 972,
+      "dimensions_m_XYZ_Godot": [
+        0.25,
+        0.4931,
+        0.368
+      ],
+      "root_node": "Adjustable_Task_Lamp",
+      "component_nodes": [
+        "Lamp_Base.001",
+        "Lamp_Lower_Arm.001",
+        "Lamp_Upper_Arm.001",
+        "Lamp_Shade.001"
+      ],
+      "bytes": 27856,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Technician_Workshop/13_Tool_and_Component_Shelf.glb": {
+      "triangles": 1644,
+      "dimensions_m_XYZ_Godot": [
+        1.005,
+        1.6,
+        0.415
+      ],
+      "root_node": "Tool_and_Component_Shelf",
+      "component_nodes": [
+        "Removable_Component_Bin_1",
+        "Bin_open_shell",
+        "Removable_Component_Bin_2",
+        "Bin_open_shell.001",
+        "Removable_Component_Bin_3",
+        "Bin_open_shell.002",
+        "Removable_Component_Bin_4",
+        "Bin_open_shell.003",
+        "Shelf_Frame_and_Shelves",
+        "Shelf_Storage_Case_1",
+        "Storage_Case_Mesh",
+        "Shelf_Storage_Case_2",
+        "Storage_Case_Mesh.001",
+        "Shelf_Storage_Case_3",
+        "Storage_Case_Mesh.002"
+      ],
+      "bytes": 98344,
+      "optional_assembly": false
+    },
+    "Power_Up_the_Island/Wind_Turbine/01_Wind_Turbine.glb": {
+      "triangles": 1924,
+      "dimensions_m_XYZ_Godot": [
+        3.2034,
+        5.9293,
+        1.39
+      ],
+      "root_node": "Wind_Turbine",
+      "component_nodes": [
+        "Turbine_Foundation",
+        "Turbine_Generator_Housing",
+        "Turbine_Maintenance_Access_Panel",
+        "Turbine_Rotor_Pivot",
+        "Turbine_Rotor_Blade_01",
+        "Turbine_Rotor_Blade_02",
+        "Turbine_Rotor_Blade_03",
+        "Turbine_Rotor_Hub",
+        "Turbine_Tower"
+      ],
+      "bytes": 82032,
+      "optional_assembly": false
+    }
+  },
+  "png_assets": {
+    "Digital_Detective/Desktop_Icons/01_File_Explorer.png": {
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "transparent_icon": true,
+      "bytes": 6951
+    },
+    "Digital_Detective/Desktop_Icons/02_Simulated_Browser.png": {
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "transparent_icon": true,
+      "bytes": 21643
+    },
+    "Digital_Detective/Desktop_Icons/03_Messages.png": {
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "transparent_icon": true,
+      "bytes": 10909
+    },
+    "Digital_Detective/Desktop_Icons/04_Photo_Gallery.png": {
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "transparent_icon": true,
+      "bytes": 9755
+    },
+    "Digital_Detective/Desktop_Icons/05_Documents.png": {
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "transparent_icon": true,
+      "bytes": 6605
+    },
+    "Digital_Detective/Desktop_Icons/06_Notes.png": {
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "transparent_icon": true,
+      "bytes": 15450
+    },
+    "Digital_Detective/Desktop_Icons/07_Evidence_Folder.png": {
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "transparent_icon": true,
+      "bytes": 12858
+    },
+    "Digital_Detective/Desktop_Icons/08_Report_Folder.png": {
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "transparent_icon": true,
+      "bytes": 11306
+    },
+    "Digital_Detective/Desktop_Icons/09_Official_Sources.png": {
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "transparent_icon": true,
+      "bytes": 8378
+    },
+    "Digital_Detective/Desktop_Icons/10_Recycle_Bin.png": {
+      "width": 256,
+      "height": 256,
+      "mode": "RGBA",
+      "transparent_icon": true,
+      "bytes": 10126
+    },
+    "Digital_Detective/Evidence_Images/01_Community_Garden_Photo.png": {
+      "width": 1200,
+      "height": 800,
+      "mode": "RGBA",
+      "transparent_icon": false,
+      "bytes": 235430
+    },
+    "Digital_Detective/Evidence_Images/02_Old_Harbor_Photo.png": {
+      "width": 1200,
+      "height": 800,
+      "mode": "RGBA",
+      "transparent_icon": false,
+      "bytes": 166822
+    },
+    "Digital_Detective/Evidence_Images/03_Community_Notice_Board.png": {
+      "width": 1200,
+      "height": 800,
+      "mode": "RGBA",
+      "transparent_icon": false,
+      "bytes": 188051
+    },
+    "Digital_Detective/Evidence_Images/04_Official_Environmental_Festival_Poster.png": {
+      "width": 900,
+      "height": 1200,
+      "mode": "RGBA",
+      "transparent_icon": false,
+      "bytes": 81097
+    },
+    "Digital_Detective/Evidence_Images/05_Simulated_Message_Card.png": {
+      "width": 1200,
+      "height": 800,
+      "mode": "RGBA",
+      "transparent_icon": false,
+      "bytes": 20678
+    },
+    "Digital_Detective/Evidence_Images/06_Official_Information_Card.png": {
+      "width": 1200,
+      "height": 800,
+      "mode": "RGBA",
+      "transparent_icon": false,
+      "bytes": 29239
+    }
+  }
+}

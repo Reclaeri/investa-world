@@ -284,8 +284,29 @@ func teks_gelap(teks: String) -> Label:
 	l.add_theme_color_override("font_color", Color("1d2b44"))
 	return l
 
+func konfirmasi_reset():
+	halaman("Reset semua progres?", 55)
+	tombol("Ya, reset semua tingkat", Color("c34c45"), reset_progres)
+	tombol("Batal", Color("668aa3"), pengaturan)
+
+func reset_progres():
+	for i in 3:
+		for nama in ["progres_%d.cfg", "nature_%d.cfg", "kindness_%d.cfg"]:
+			var path = "user://" + (nama % i)
+			if FileAccess.file_exists(path):
+				var error = DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+				if error != OK:
+					push_warning("Gagal menghapus " + path)
+	Dunia.muat_progres()
+	load("res://scripts/nature/nature.gd").sesi.clear()
+	load("res://scripts/nature/nature.gd").terkredit.clear()
+	load("res://scripts/kindness/kindness.gd").misi_ke = 0
+	halaman("Progres direset", 55)
+	tombol("Tutup", Color("3fae62"), tutup)
+
 func pengaturan():
 	halaman("Pengaturan", 60)
+	tombol("Reset progres", Color("c34c45"), konfirmasi_reset)
 	var geser = HSlider.new()
 	geser.max_value = 1.0
 	geser.step = 0.05
@@ -438,9 +459,8 @@ func tombol_gambar(r: Rect2, aksi: Callable) -> TextureRect:
 	return g
 
 func mulai(i: int):
-	if Dunia.jenjang != i:
-		Dunia.selesai.clear()   # misi bisa dimainkan lagi di tingkat baru
 	Dunia.jenjang = i
+	Dunia.muat_progres()
 	Dunia.sudah_pilih = true
 	Dunia.prolog_baru = true
 	# Lepas atlas menu sebelum Godot memuat model 3D.

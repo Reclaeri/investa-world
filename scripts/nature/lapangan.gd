@@ -24,10 +24,17 @@ var jumlah:=0
 var posisi:=Vector2.ZERO
 var waktu:=0.0
 var air=[]
+var tanaman: Array[Node3D] = []
+const TAHAP_TANAMAN = [
+	["05_Sunflower_Seed.glb", "06_Sunflower_Sprout.glb", "07_Sunflower_Young.glb", "08_Sunflower_Mature.glb"],
+	["09_Tomato_Seed.glb", "10_Tomato_Sprout.glb", "11_Tomato_Young.glb", "12_Tomato_Mature.glb"],
+	["13_Lettuce_Seed.glb", "14_Lettuce_Sprout.glb", "15_Lettuce_Young.glb", "16_Lettuce_Mature.glb"],
+]
 var fokus:=-1
 var lensa:=Vector2.ZERO
 var bidang:Node3D
 var modul:Node3D
+var kamera_bukti:Node3D
 var sudut:=0.34
 var optimal:=0.48
 var asal_modul:=Vector3(0,0.21,1.57)
@@ -62,6 +69,7 @@ func mulai(desa,id_tugas):
 			lihat=Vector3.ZERO
 			d.berita[1].hide()
 			poster()
+			kamera_bukti=preload("res://scripts/nature/aset_misi.gd").buat(cam,"Investakidz_Detective_Kit/02_Digital_Camera.glb",Vector3(.55,-.34,-1.35),2.1)
 		16:
 			bidang=d.surya[0]
 			bidang.rotation.x=sudut
@@ -95,6 +103,7 @@ func kebun():
 		var tanah=d.bulat(p,Vector3(1.15,.28,1.15),"b9854c",alas)
 		target.append(tanah)
 		status.append(0.0)
+		tanaman.append(null)
 	for i in 15:
 		var a=d.bulat(Vector3.ZERO,Vector3(.055,.12,.055),"6ae5ff",alas)
 		a.hide()
@@ -107,22 +116,28 @@ func peralatan():
 	if fase==1:
 		alat=Node3D.new()
 		alas.add_child(alat)
-		bibit(alat,Vector3.ZERO)
+		var tanaman_aktif = status.find(0.0)
+		buat_bibit(alat, Vector3.ZERO, maxi(tanaman_aktif, 0), 0, 6.5)
+	elif fase==0:
+		alat=preload("res://scripts/nature/aset_misi.gd").buat(alas,"Investakidz_Gardening_Kit/03_Compost_Bucket.glb",Vector3.ZERO,1.5)
 	else:
-		alat=load("res://aset/kindness/properti/"+berkas[0 if fase==0 else 1]+".glb").instantiate()
+		alat=load("res://aset/kindness/properti/"+berkas[1]+".glb").instantiate()
 		alas.add_child(alat)
 		alat.rotation.y=PI
 		alat.scale=Vector3.ONE*.76
 	alat.hide()
-	petunjuk=["Geser karung di atas setiap lingkaran untuk menaburkan kompos.","Seret satu bibit dari baki ke setiap lubang.","Geser gembor di atas bibit sampai lingkaran air penuh."][fase]
+	petunjuk=["Geser wadah kompos di atas setiap lingkaran.","Seret satu bibit dari baki ke setiap lubang.","Geser gembor di atas bibit sampai lingkaran air penuh."][fase]
 
-func bibit(induk,p):
-	d.b(p+Vector3.UP*.31,Vector3(.06,.64,.06),"4a913c",false,induk)
-	for i in 5:
-		var a=i*2.4
-		var q=p+Vector3(cos(a)*.18,.25+i*.09,sin(a)*.18)
-		var daun=d.bulat(q,Vector3(.46,.14,.23),"85cc38" if i%2 else "399343",induk)
-		daun.rotation.y=-a
+func buat_bibit(induk: Node3D, posisi: Vector3, petak: int, tahap_tumbuh: int, skala_model: float) -> Node3D:
+	var varietas = petak % TAHAP_TANAMAN.size()
+	return preload("res://scripts/nature/aset_misi.gd").buat(induk,
+		"Investakidz_Gardening_Kit/" + TAHAP_TANAMAN[varietas][tahap_tumbuh], posisi, skala_model)
+
+func tumbuhkan(petak: int, tahap_tumbuh: int):
+	if is_instance_valid(tanaman[petak]):
+		tanaman[petak].hide()
+		tanaman[petak].queue_free()
+	tanaman[petak] = buat_bibit(alas, target[petak].position + Vector3.UP * .12, petak, tahap_tumbuh, 2.25)
 
 func poster():
 	petunjuk="Geser lensa ke informasi yang berbeda dari arsip. Ketuk Foto untuk menyimpan."
@@ -159,10 +174,11 @@ func panel():
 			d.bulat(Vector3(cos(j*1.8)*.38,.05,sin(j*1.8)*.34),Vector3(.52,.8,.6),"b28e66",noda)
 		target.append(noda)
 		status.append(0.0)
-	alat=Node3D.new()
-	alas.add_child(alat)
-	d.b(Vector3.ZERO,Vector3(.86,.1,.32),"fff2ca",false,alat)
-	d.b(Vector3(0,.1,.25),Vector3(.15,.14,.56),"f49a32",false,alat)
+	alat=preload("res://scripts/nature/aset_misi.gd").buat(alas,"Investakidz_Innovation_Nature_Island/Power_Up_the_Island/Technician_Workshop/03_Solar_Panel_Cleaning_Brush.glb",Vector3.ZERO,2.0)
+	if alat==null:
+		alat=Node3D.new()
+		alas.add_child(alat)
+		d.b(Vector3.ZERO,Vector3(.86,.1,.32),"fff2ca",false,alat)
 	alat.hide()
 	modul=Node3D.new()
 	alas.add_child(modul)
@@ -217,13 +233,15 @@ func _process(dt):
 	for i in jumlah:
 		if status[i]>=1 or fase==1:continue
 		if q.distance_to(target[i].position)<.63:
+			var sebelum: float = status[i]
 			status[i]=minf(1,status[i]+dt*(1.9 if fase==0 else 1.35))
+			if fase==2 and sebelum < .5 and status[i] >= .5:
+				tumbuhkan(i, 2)
 			target[i].material_override.albedo_color=Color("b9854c" if fase==0 else "704328").lerp(Color("704328" if fase==0 else "482d21"),status[i])
 			if status[i]>=1:
 				w.bunyi([620+i*55])
 				if fase==2:
-					var bunga=d.bulat(target[i].position+Vector3.UP*.95,Vector3.ONE*.05,"ff9235",alas)
-					create_tween().tween_property(bunga,"scale",Vector3.ONE*.39,.3)
+					tumbuhkan(i, 3)
 	if lengkap():berikut()
 
 func lengkap():
@@ -331,10 +349,11 @@ func lepas():
 	if k==6 and fase==1:
 		for i in jumlah:
 			if status[i]==0 and posisi.distance_to(layar(target[i].position))<72*skala:
-				bibit(alas,target[i].position+Vector3.UP*.12)
+				tumbuhkan(i, 1)
 				status[i]=1
 				w.bunyi([590,740])
 				if lengkap():berikut()
+				else:peralatan()
 				return
 	if k==16 and fase==1:
 		if posisi.distance_to(layar(soket))<70*skala:
@@ -350,6 +369,10 @@ func foto():
 		w.bunyi([220])
 		return
 	status[fokus]=1
+	if is_instance_valid(kamera_bukti):
+		var jepret=create_tween()
+		jepret.tween_property(kamera_bukti,"position:z",-1.25,.08)
+		jepret.tween_property(kamera_bukti,"position:z",-1.35,.16)
 	target[fokus].material_override.albedo_color=Color("24835c")
 	w.bunyi([950,680])
 	if lengkap():

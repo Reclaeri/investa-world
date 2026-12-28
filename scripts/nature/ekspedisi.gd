@@ -4,6 +4,7 @@ const NAVY=Color("143846")
 const KRIM=Color("fff4d8")
 const EMAS=Color("ffd565")
 const TOSKA=Color("178676")
+const POSTER_RESMI = preload("res://aset/nature/paket/Investakidz_Innovation_Nature_Island/Digital_Detective/Evidence_Images/04_Official_Environmental_Festival_Poster.png")
 var w
 var k:int
 var skala:=1.0
@@ -25,6 +26,7 @@ var arah:=0.0
 var fokus:=0.0
 var kapal=[]
 var pegang:=false
+var hasil_jaring: Array=[]
 
 func mulai(desa):
 	w=desa
@@ -58,15 +60,13 @@ func kolam():
 	tw.tween_property(kamera,"global_transform",tujuan,.5)
 	tw.tween_property(kamera,"fov",49.,.5)
 	air.add_child(jaring)
-	for i in 20:
-		var a=i*TAU/20
-		w.dunia.b(Vector3(cos(a)*.77,.13,sin(a)*.77),Vector3(.1,.12,.26),"ffb63c",false,jaring).rotation.y=-a
-	for i in 5:
-		for sisi in [0,1]:
-			var x=(i-2)*.25
-			var s=Vector3(.026,.03,2*sqrt(.57-x*x))
-			w.dunia.b(Vector3(x,.06,0).rotated(Vector3.UP,sisi*PI/2),s,"d8ffff",false,jaring).rotation.y=sisi*PI/2
-	w.dunia.b(Vector3(0,.25,2.05),Vector3(.15,.17,2.8),"9f6332",false,jaring).rotation.x=-.12
+	# Posisi model disetel agar Capture_Point berada tepat di pusat jaring.
+	var model_jaring=preload("res://scripts/nature/aset_misi.gd").buat(jaring,"Investakidz_Cleaning_Tools/05_River_Net.glb",Vector3(0,.54,2.65),2.8)
+	if model_jaring==null:
+		for i in 20:
+			var a=i*TAU/20
+			w.dunia.b(Vector3(cos(a)*.77,.13,sin(a)*.77),Vector3(.1,.12,.26),"ffb63c",false,jaring).rotation.y=-a
+		w.dunia.b(Vector3(0,.25,2.05),Vector3(.15,.17,2.8),"9f6332",false,jaring).rotation.x=-.12
 	for i in 7:
 		var n=Node3D.new()
 		air.add_child(n)
@@ -74,9 +74,9 @@ func kolam():
 			w.dunia.bulat(Vector3.ZERO,Vector3(.85,.36,.46),"ef8842",n)
 			for s in [-1,1]:w.dunia.bulat(Vector3(-.44,0,s*.12),Vector3(.36,.23,.24),"ffac35",n)
 		else:
-			w.dunia.bulat(Vector3.ZERO,Vector3(1.06,.48,.5),"e2f6ea",n)
-			w.dunia.b(Vector3(.51,0,0),Vector3(.24,.21,.22),"e33938",false,n)
-			w.dunia.b(Vector3(0,.03,0),Vector3(.3,.43,.48),"31a39f",false,n)
+			var botol_model=preload("res://scripts/nature/aset_misi.gd").buat(n,"Investakidz_Recycling_Assets/01_Plastic_Bottle.glb",Vector3.ZERO,3.0)
+			if botol_model==null:
+				w.dunia.bulat(Vector3.ZERO,Vector3(1.06,.48,.5),"e2f6ea",n)
 		n.position=Vector3(i*2.4-8,.2,(i%5-2)*1.17)
 		botol.append(n)
 
@@ -98,6 +98,16 @@ func _process(dt):
 				n.position.x+=1.4
 				pesan="Itu ikan. Cari botol putih bertutup merah."
 			else:
+				# Salinan singkat di jaring menunjukkan hasil tangkapan sebelum disimpan.
+				var hasil=n.duplicate()
+				jaring.add_child(hasil)
+				hasil.position=Vector3(randf_range(-.25,.25),.32,randf_range(-.25,.25))
+				hasil.scale=Vector3.ONE*.7
+				hasil_jaring.append(hasil)
+				var tw_hasil=create_tween()
+				tw_hasil.tween_interval(.65)
+				tw_hasil.tween_property(hasil,"scale",Vector3.ZERO,.22)
+				tw_hasil.tween_callback(hasil.queue_free)
 				n.position.x=-9
 				n.position.z=randf_range(-2.6,2.6)
 				skor+=1
@@ -120,6 +130,11 @@ func kotak(r,c,rad=12):
 	var s=StyleBoxFlat.new()
 	s.bg_color=c
 	s.set_corner_radius_all(rad)
+	s.border_color=Color("ffffff35") if c.get_luminance()<.55 else Color("78989a77")
+	s.set_border_width_all(1)
+	s.shadow_color=Color("10293555")
+	s.shadow_size=5
+	s.shadow_offset=Vector2(0,3)
 	draw_style_box(s,r)
 
 func teks(p,s,u=19,c=KRIM):
@@ -131,29 +146,21 @@ func ubin(i):
 	return Rect2(148+lebar*(i%n),122+167*floori(float(i)/n),lebar-3,164)
 
 func gambar(r,id):
-	var n=int(sasaran*.5)
-	var x=id%n
-	var y=floori(float(id)/n)
-	kotak(r,Color("78ced9") if y==0 else Color("71b462"),4)
-	if y==0:
-		draw_circle(r.position+Vector2(r.size.x*.5,85-x*14),30+x*5,EMAS if x==0 else Color("23755c"))
-		kotak(Rect2(r.position+Vector2(r.size.x*.5-6,101-x*14),Vector2(12,63+x*14)),Color("976038"),2)
-		var atas={2:["Festival","Hijau"],3:["Festival","Hijau","2026"],4:["Festi","val","Hijau","2026"]}
-		teks(r.position+Vector2(r.size.x/2,23),atas[n][x],22,NAVY)
-	else:
-		for j in x+1:
-			draw_circle(r.position+Vector2((j+1)*r.size.x/(x+2),42),12,EMAS)
-		var bawah={2:["12 Mei","Taman Warga"],3:["12 Mei","Taman","Warga"],4:["12","Mei","Taman","Warga"]}
-		teks(r.position+Vector2(r.size.x/2,129),bawah[n][x],23,NAVY)
-	draw_line(r.position+Vector2(0,140-garis_poster(x,y)),r.position+Vector2(r.size.x,140-garis_poster(x+1,y)),KRIM,5)
-
-func garis_poster(x,y):return x*16+38*y
+	var kolom = int(sasaran * .5)
+	var ukuran = POSTER_RESMI.get_size() / Vector2(kolom, 2)
+	var potongan = Rect2(Vector2(id % kolom, floori(float(id) / kolom)) * ukuran, ukuran)
+	draw_texture_rect_region(POSTER_RESMI, r, potongan)
+	draw_rect(r, Color("ffebbb"), false, 2.0)
+	# Easy shows the row colors so the player can first separate top and bottom.
+	if w.jenjang == 0:
+		draw_rect(Rect2(r.position, Vector2(r.size.x, 5)), Color("477fb1") if id < kolom else TOSKA)
 
 func _draw():
 	if not aktif:return
 	if k!=1:draw_rect(Rect2(Vector2.ZERO,size),Color("102b3edb"))
 	draw_set_transform(asal,0,Vector2.ONE*skala)
-	kotak(Rect2(14,15,972,60),NAVY)
+	kotak(Rect2(14,15,972,60),NAVY,18)
+	kotak(Rect2(23,25,6,40),TOSKA,3)
 	teks(Vector2(485,45),pesan,18)
 	kotak(Rect2(880,22,95,45),Color("a9423b"))
 	teks(Vector2(928,44),"Keluar",17)
@@ -164,7 +171,7 @@ func _draw():
 			if i!=ambil:gambar(ubin(i),keping[i])
 			else:kotak(ubin(i),NAVY)
 		if ambil>=0:gambar(Rect2(posisi-ubin(ambil).size*.5,ubin(ambil).size),keping[ambil])
-		teks(Vector2(500,492),"Petunjuk • Langit di atas, taman di bawah. Cocokkan garis putih.",18)
+		teks(Vector2(500,492),"Petunjuk • Cocokkan gambar di tepi potongan hingga poster menyatu.",18)
 	elif k==21:
 		var pusat=Vector2(500,475)
 		for r in [128,216,312,350]:draw_arc(pusat,r,-2.93,-.21,72,Color("318496"),2)
@@ -177,7 +184,10 @@ func _draw():
 			if i==skor:draw_arc(p,41,-PI*.5,TAU*fokus-PI*.5,40,EMAS,6)
 		draw_circle(pusat,23,EMAS)
 		teks(Vector2(500,404),"Geser sinar atau gunakan tombol panah",17)
-	kotak(Rect2(260,530,480,50),NAVY)
+	kotak(Rect2(260,530,480,50),NAVY,16)
+	var progres=float(skor)/maxi(sasaran,1)
+	kotak(Rect2(278,570,444,4),Color("6e9ba0"),2)
+	if progres>0:kotak(Rect2(278,570,444*progres,4),EMAS,2)
 	teks(Vector2(500,555),["Botol","Potongan tepat","Kapal terhubung"][[1,8,21].find(k)]+"   %d / %d"%[skor,sasaran],20,EMAS)
 
 func _input(e):

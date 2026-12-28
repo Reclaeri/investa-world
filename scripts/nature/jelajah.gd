@@ -22,11 +22,11 @@ const RUTE=[
 	[[48,-48],[31,-66],[-11,-80]],
 	[[-152,0],[-193,20],[-227,0],[-216,-56],[-177,-96],[-133,-73]],
 	[[-193,20],[-194,81],[-160,130],[-108,100]],
-	[[-95,-104],[-96,-161],[-56,-188],[0,-196],[18,-126]],
+	[[-95,-104],[-105,-107],[-108,-126],[-96,-161],[-56,-188],[0,-196],[18,-126]],
 	[[0,-196],[67,-180],[123,-154],[110,-89]],
-	[[110,-89],[179,-120],[213,-67],[228,0],[153,0]],
+	[[110,-89],[179,-120],[213,-67],[228,0],[180,9],[166,10],[153,0]],
 	[[228,0],[213,66],[172,116],[135,83]],
-	[[172,116],[120,163],[50,194],[0,196],[0,133]],
+	[[172,116],[120,163],[50,194],[0,196],[9,182],[10,144],[8,136],[0,133]],
 	[[0,196],[-82,175],[-160,130]]]
 const TEMPAT=[
 	[-152,0,"Suaka Kanopi","Hutan berlapis menyimpan air hujan di antara akar."],
@@ -50,6 +50,8 @@ var d
 var rng=RandomNumberGenerator.new()
 var baling=[]
 var lampu
+var sorot_mercusuar: Node3D
+var bangunan_baru: Array[Vector2] = []
 func pesisir(p:Vector2)->float:
 	var u=p/BATAS
 	return u.x*u.x*u.x*u.x+u.y*u.y*u.y*u.y
@@ -58,6 +60,9 @@ func tinggi(p:Vector2)->float:
 	for r in BUKIT:
 		var jarak=p.distance_to(Vector2(r[0],r[1]))
 		if jarak<r[2]:h=maxf(h,r[3]*(1.-smoothstep(12.,r[2],jarak)))
+	# Lereng sumber air menyatu dengan medan utama dan menurun ke danau.
+	var bukit_sumber := Vector2((p.x+85.0)/24.0,(p.y-19.0)/18.0).length()
+	h=maxf(h,5.5*(1.0-smoothstep(0.0,1.0,bukit_sumber)))
 	return h-.05-3.7*smoothstep(.94,1.12,pesisir(p))
 func titik(x,z):
 	return Vector3(x,tinggi(Vector2(x,z)),z)
@@ -82,6 +87,67 @@ func bebas(x,z):
 		var c=lintasan.get_pixel(px+off.x,py+off.y)
 		if c.r+c.g>0:return false
 	return true
+
+func tempat_bangunan(asal: Vector2) -> Vector2:
+	# Cari lahan yang cukup rata dan tidak menutupi jalan maupun lokasi misi.
+	for radius in [0,8,16,24,32,40]:
+		for i in 16:
+			var p=asal+Vector2(cos(i*TAU/16.0),sin(i*TAU/16.0))*radius
+			if pesisir(p)>.72 or not bebas(p.x,p.y):continue
+			var aman=true
+			for sudut in [Vector2(-6,-5),Vector2(6,-5),Vector2(-6,5),Vector2(6,5),Vector2(0,-5),Vector2(0,5)]:
+				var q=p+sudut
+				if not bebas(q.x,q.y) or absf(tinggi(q)-tinggi(p))>1.0:aman=false
+			for lokasi_misi in TEMPAT:
+				if p.distance_to(Vector2(lokasi_misi[0],lokasi_misi[1]))<26:aman=false
+			for lainnya in bangunan_baru:
+				if p.distance_to(lainnya)<20:aman=false
+			if aman:return p
+	return Vector2(INF,INF)
+
+func bangun_fasilitas():
+	var daftar=[
+		[Vector2(-123,-28),"Pusat Riset Hutan","3f9b75",0],
+		[Vector2(-124,-64),"Bank Bibit","6aaa59",1],
+		[Vector2(-60,-75),"Laboratorium Air","42aab5",2],
+		[Vector2(48,-90),"Studio Teknologi Hijau","528ec8",0],
+		[Vector2(80,-52),"Pusat Energi Surya","e1a446",2],
+		[Vector2(117,29),"Bengkel Turbin","4e9ba4",0],
+		[Vector2(71,131),"Pusat Edukasi Alam","6ba25d",1],
+		[Vector2(-60,141),"Pos Penjaga Hutan","b08758",0],
+		[Vector2(-178,59),"Pusat Konservasi","4c9f7b",1],
+		[Vector2(-187,-48),"Stasiun Pemantau Cuaca","558cb2",2]]
+	for data in daftar:
+		var posisi=tempat_bangunan(data[0])
+		if not is_finite(posisi.x):continue
+		bangunan_baru.append(posisi)
+		var p=titik(posisi.x,posisi.y)
+		var warna: String = data[2]
+		var jenis: int = data[3]
+		# Bangunan dekoratif memiliki fasad, pintu, jendela dan atap berpanel.
+		d.b(p+Vector3(0,.18,0),Vector3(11,.36,8),"bdcbbf",false,d)
+		d.b(p+Vector3(0,2.5,0),Vector3(10,4.7,7),d.PUTIH,true,d)
+		d.b(p+Vector3(0,4.95,0),Vector3(10.7,.35,7.7),warna,false,d)
+		d.b(p+Vector3(0,5.2,0),Vector3(10.1,.2,7.1),d.BESI,false,d)
+		d.b(p+Vector3(0,1.65,3.56),Vector3(1.7,3.1,.12),d.BESI,false,d)
+		for x in [-3.3,3.3]:
+			d.b(p+Vector3(x,2.45,3.57),Vector3(2.2,1.8,.12),"8cced2",false,d).material_override=d.w.jam.jendela_bahan
+			d.b(p+Vector3(x,1.35,3.65),Vector3(2.5,.25,.35),warna,false,d)
+		d.b(p+Vector3(0,4.18,3.62),Vector3(8,.7,.16),warna,false,d)
+		var nama=d.tanda(p+Vector3(0,4.2,3.75),data[1],27)
+		nama.visibility_range_end=55
+		if jenis==0 or jenis==2:
+			for x in [-2.6,0,2.6]:
+				var panel=d.b(p+Vector3(x,5.45,0),Vector3(2.35,.12,3.6),"356b9c",false,d)
+				panel.rotation.x=.16
+		else:
+			for x in [-3.4,3.4]:
+				d.bulat(p+Vector3(x,.4,4.1),Vector3(1.7,.9,1.0),"69ad68",d)
+				d.bulat(p+Vector3(x,.85,4.1),Vector3.ONE*.35,"f6c866",d)
+		if jenis==2:
+			d.b(p+Vector3(4.0,6.3,-1.8),Vector3(.18,2.2,.18),d.BESI,false,d)
+			d.bulat(p+Vector3(4.0,7.5,-1.8),Vector3.ONE*.55,"ffc34e",d)
+
 func bangun(dunia):
 	d=dunia
 	rng.seed=3108
@@ -116,6 +182,7 @@ func bangun(dunia):
 	laut.material_override.shader=preload("res://aset/nature/arus.gdshader")
 	laut.material_override.set_shader_parameter("jenis",2.0)
 	for i in TEMPAT.size():lokasi(i)
+	bangun_fasilitas()
 	for r in RUTE:
 		for j in range(1,r.size()):
 			var a=Vector2(r[j-1][0],r[j-1][1])
@@ -139,6 +206,8 @@ func bangun(dunia):
 		var dekat=false
 		for r in TEMPAT:
 			if Vector2(x-r[0],z-r[1]).length()<24:dekat=true
+		for gedung in bangunan_baru:
+			if Vector2(x,z).distance_to(gedung)<9:dekat=true
 		if dekat:continue
 		var p=titik(x,z)
 		var s=rng.randf_range(.85,1.94)
@@ -201,7 +270,7 @@ func lokasi(i):
 			for x in [5,9,13]:
 				for z in [-5,5]:
 					d.b(p+Vector3(x,1.4,z),Vector3(3.8,2.8,4),WARNA if x==9 else "cb6b36",true)
-					for i in 5:d.b(p+Vector3(x,1.4,z+1.6-i*.8),Vector3(3.9,2.85,.14),KREM)
+					for rusuk in 5:d.b(p+Vector3(x,1.4,z+1.6-rusuk*.8),Vector3(3.9,2.85,.14),KREM)
 		11:
 			for x in [-8,-4,0,4,8]:
 				var m=p+Vector3(x,0,7)
@@ -276,6 +345,31 @@ func lokasi(i):
 				lampu.material_override.emission_enabled=true
 				lampu.material_override.emission=Color(KREM)
 				d.b(q+Vector3.UP*18,Vector3(4.3,.5,4.3),"bc3932")
+				sorot_mercusuar=Node3D.new()
+				d.add_child(sorot_mercusuar)
+				sorot_mercusuar.position=q+Vector3.UP*16
+				var sinar=SpotLight3D.new()
+				sinar.light_color=Color("ffe6a3")
+				sinar.light_energy=5.0
+				sinar.spot_range=75.0
+				sinar.spot_angle=18.0
+				sorot_mercusuar.add_child(sinar)
+				var berkas=MeshInstance3D.new()
+				var kerucut=CylinderMesh.new()
+				kerucut.top_radius=0.1
+				kerucut.bottom_radius=9.0
+				kerucut.height=36.0
+				berkas.mesh=kerucut
+				berkas.rotation.x=PI/2.0
+				berkas.position.z=-18.0
+				var bahan=StandardMaterial3D.new()
+				bahan.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+				bahan.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+				bahan.albedo_color=Color(1.0,0.88,0.56,0.08)
+				bahan.cull_mode=BaseMaterial3D.CULL_DISABLED
+				berkas.material_override=bahan
+				berkas.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				sorot_mercusuar.add_child(berkas)
 		5:
 			q=p+Vector3(0,0,8)
 			var kolam=d.bulat(q,Vector3(26,.46,13),"35bedc",d)
@@ -293,4 +387,8 @@ func lokasi(i):
 		d.b(p+Vector3(3.8*s,1.47,0),Vector3(.51,.42,.51),KREM).material_override=d.w.jam.lampu_bahan
 func gerak(delta):
 	for k in baling:k.rotation.z+=delta*d.angin
-	if lampu:lampu.material_override.emission_energy_multiplier=1.+2.*sin(d.w.t*2.3)*sin(d.w.t*2.3) if d.w.tahap>=22 else 0.
+	var malam: bool = d.w.jam.jam >= 18.0 or d.w.jam.jam < 4.0
+	if lampu:lampu.material_override.emission_energy_multiplier=2.0 if malam else 0.0
+	if sorot_mercusuar:
+		sorot_mercusuar.visible=malam
+		sorot_mercusuar.rotation.y+=delta*0.35

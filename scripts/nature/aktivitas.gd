@@ -16,6 +16,13 @@ const BANTU={
 	18:"Ketuk untuk memutar komponen tegak lalu seret ke rumah mesin.",
 	19:"Ketuk setiap kabel hingga jalur menyambung dari kiri ke kanan.",
 	20:"Atur tiap pasokan sama dengan kebutuhan. Gunakan cadangan saat malam."}
+const IKON_DESKTOP=[
+	preload("res://aset/nature/paket/Investakidz_Innovation_Nature_Island/Digital_Detective/Desktop_Icons/03_Messages.png"),
+	preload("res://aset/nature/paket/Investakidz_Innovation_Nature_Island/Digital_Detective/Desktop_Icons/02_Simulated_Browser.png"),
+	preload("res://aset/nature/paket/Investakidz_Innovation_Nature_Island/Digital_Detective/Desktop_Icons/04_Photo_Gallery.png"),
+	preload("res://aset/nature/paket/Investakidz_Innovation_Nature_Island/Digital_Detective/Desktop_Icons/05_Documents.png"),
+	preload("res://aset/nature/paket/Investakidz_Innovation_Nature_Island/Digital_Detective/Desktop_Icons/06_Notes.png")]
+const FOTO_DERMAGA=preload("res://aset/nature/paket/Investakidz_Innovation_Nature_Island/Digital_Detective/Evidence_Images/02_Old_Harbor_Photo.png")
 var w
 var k:int
 var level:int
@@ -93,6 +100,7 @@ func mulai(d):
 	jumlah=daftar.size()
 	if k==12:jumlah=4
 	if k==10:jumlah=3+level
+	if k==20:perbarui_konsol()
 	if level==0:w.bunyi([660,830])
 
 func _process(dt):
@@ -105,26 +113,42 @@ func kotak(r,c,rad=14):
 	var gaya=StyleBoxFlat.new()
 	gaya.bg_color=c
 	gaya.set_corner_radius_all(rad)
+	gaya.border_color=Color(1,1,1,.18) if c.get_luminance()<.55 else Color("78989a55")
+	gaya.set_border_width_all(1)
+	gaya.shadow_color=Color("0c253333")
+	gaya.shadow_size=4
+	gaya.shadow_offset=Vector2(0,3)
 	draw_style_box(gaya,r)
 func teks(s,x,y,u=20,c=TINTA):
 	var font=ThemeDB.fallback_font
 	draw_string(font,Vector2(x-font.get_string_size(s,0,-1,u).x/2,y),s,0,-1,u,c)
 func pil(r,s,c=HIJAU):
 	kotak(r,c)
+	draw_line(r.position+Vector2(10,3),r.position+Vector2(r.size.x-10,3),Color("ffffff35"),1.5,true)
 	teks(s,r.get_center().x,r.get_center().y+7,18,Color.WHITE)
 func _draw():
 	draw_rect(Rect2(Vector2.ZERO,size),Color("112939aa"))
 	draw_set_transform(awal,0,Vector2.ONE*skala)
-	kotak(Rect2(18,18,964,584),KREM,30)
-	kotak(Rect2(32,31,936,68),TINTA)
+	kotak(Rect2(18,18,964,584),Color("163a48"),30)
+	kotak(Rect2(23,23,954,574),KREM,26)
+	kotak(Rect2(32,31,936,68),TINTA,18)
+	# Aksen identitas area dan lampu indikator pada bingkai alat.
+	kotak(Rect2(43,43,8,44),HIJAU,4)
+	for i in 3:draw_circle(Vector2(62+i*12,90),3,[Color("ef8b71"),EMAS,Color("7ed6a6")][i])
 	teks(JUDUL[k],300,75,28,KREM)
 	if jumlah:teks("%d / %d"%[skor,jumlah],617,74,22,EMAS)
 	pil(Rect2(705,42,114,45),"Bantuan")
 	pil(Rect2(830,42,123,45),"Keluar",Color("944433"))
+	kotak(Rect2(52,106,896,37),Color("e4efdf"),10)
 	teks(pesan,500,132,19)
 	match k:
 		3:
-			kotak(Rect2(137,185,726,293),TINTA)
+			kotak(Rect2(137,185,726,293),Color("496c6b"),22)
+			kotak(Rect2(149,197,702,269),Color("234952"),16)
+			for x in [160,840]:
+				for y in [208,454]:draw_circle(Vector2(x,y),5,Color("bdd1c8"))
+			teks("TUAS",275,220,16,Color("c4d8cb"))
+			teks("PUTAR RODA",616,218,16,Color("c4d8cb"))
 			draw_line(Vector2(275,235),Vector2(275,410),Color.BLACK,22)
 			draw_circle(Vector2(275,235+tahapan*175),35,EMAS)
 			draw_arc(Vector2(616,324),105,0,TAU,64,BIRU,13)
@@ -144,7 +168,8 @@ func _draw():
 				var ujung=kabel(i)
 				for arah in ujung:
 					draw_line(c,c+arah*45,HIJAU if i<n else TINTA,11)
-				draw_circle(c,9,HIJAU if i<n else TINTA)
+				draw_circle(c,12,Color("edf4e7"))
+				draw_circle(c,8,HIJAU if i<n else TINTA)
 				if i<n:
 					var f=fposmod(waktu,1.0)
 					var alir=ujung[0]*(1-2*f) if f<.5 else ujung[1]*(2*f-1)
@@ -164,6 +189,9 @@ func _draw():
 			if level==2:pil(Rect2(157,500,303,55),"Cadangan +1" if not siang else "Isi baterai +1")
 			pil(Rect2(504,500,310,55),"Salurkan energi")
 		_:susun()
+
+func perbarui_konsol():
+	w.dunia.pantau_daya(beban,butuh,roundi(baterai*2.5))
 
 func total():return beban[0]+beban[1]+beban[2]+beban[3]
 func kapasitas():return 8 if level<2 else (10-baterai if siang else 6+baterai)
@@ -226,7 +254,11 @@ func susun():
 	elif k==12:teks("Arsip resmi • Festival Hijau, 12 Mei, Taman Warga, Panitia",500,550,17)
 
 func desktop():
-	for i in 5:pil(Rect2(52,170+i*73,165,56),["Pesan","Browser lokal","Galeri","Dokumen","Catatan"][i],TINTA if tab==i else HIJAU)
+	for i in 5:
+		var r=Rect2(52,170+i*73,165,56)
+		kotak(r,TINTA if tab==i else HIJAU)
+		draw_texture_rect(IKON_DESKTOP[i],Rect2(58,177+i*73,39,39),false)
+		teks(["Pesan","Browser","Galeri","Dokumen","Catatan"][i],151,205+i*73,17,Color.WHITE)
 	var x=jendela.x
 	var y=jendela.y
 	kotak(Rect2(jendela,Vector2(650,345)),BIRU)
@@ -239,8 +271,7 @@ func desktop():
 		["Folder / Surat panitia","2 Mei • Surat ditandatangani panitia","3 Mei • Poster asli di Taman Warga","5 Mei • Foto lama beredar","6 Mei • Saksi mengonfirmasi perubahan"],
 		["Tablet • Keterangan peneliti","Foto lama bukan lokasi festival.","Periksa cap di kanan bawah gambar."]][tab]
 	if tab==2:
-		kotak(Rect2(x+48,y+62,552,164),Color("56b4ca"))
-		for i in 6:kotak(Rect2(x+72+i*75,y+136,74,29),Color("ac7034"),2)
+		draw_texture_rect(FOTO_DERMAGA,Rect2(x+48,y+62,552,164),false)
 		teks("DERMAGA",x+185,y+114,28,KREM)
 		draw_circle(jendela+Vector2(508,186),6,EMAS)
 		draw_circle(jendela+kaca,55,Color("fffbdece"))
@@ -321,6 +352,7 @@ func tekan():
 				if Rect2(588,y-22,58,44).has_point(p) and total()<kapasitas():beban[i]=mini(5,beban[i]+1)
 			if level==0 and Rect2(157,500,303,55).has_point(p):beban=butuh.duplicate()
 			if level==2 and Rect2(157,500,303,55).has_point(p):baterai=mini(2,baterai+1)
+			perbarui_konsol()
 			if Rect2(504,500,310,55).has_point(p):
 				if beban==butuh and (level<2 or baterai==2):akhir(true)
 				else:pesan="Samakan kebutuhan. Jika ada baterai, gunakan kedua unit."
@@ -376,6 +408,8 @@ func lepas():
 func akhir(ok):
 	if selesai_main:return
 	selesai_main=true
+	if k==20 and not ok:
+		w.dunia.pantau_daya([0,0,0,0],butuh,0)
 	set_process_input(false)
 	if ok:
 		pesan="Berhasil! Pekerjaan tersimpan."

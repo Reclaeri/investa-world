@@ -216,6 +216,11 @@ const Duduk = preload("res://scripts/inti/duduk.gd")
 const TEMPAT_KURSI = [Vector3(-18,0,23), Vector3(-15.5,0,23), Vector3(-13,0,23)]
 
 func _ready():
+	var cfg = ConfigFile.new()
+	misi_ke = 0
+	if cfg.load("user://kindness_%d.cfg" % jenjang) == OK:
+		misi_ke = clampi(cfg.get_value("misi", "selesai", 0), 0, 3)
+	if misi_ke >= 3: selesai[2] = true
 	super._ready()
 	var kursi_desa = Duduk.new()
 	kursi_desa.name = "DudukDesa"
@@ -1229,6 +1234,9 @@ func tamat():
 		return
 	aktif = false
 	misi_ke += 1
+	var cfg = ConfigFile.new()
+	cfg.set_value("misi", "selesai", misi_ke)
+	if cfg.save("user://kindness_%d.cfg" % jenjang) != OK: push_warning("Progres Kindness tidak dapat disimpan")
 	lurah.position = POS_LURAH[misi_ke]
 	xp += 100
 	koin += 50
@@ -1250,6 +1258,7 @@ func tamat():
 		teks += "\nPortal ke Lobby sudah terbuka!"
 		for i in 10:
 			confetti(Vector3(-27 + i * 1.5, 0, 17))
+	simpan_progres()
 	buka_panel("Misi selesai!\n%s\n+100 XP   +50 Koin   +1 Bintang" % teks)
 	if misi_ke < 3:
 		tombol(panel, "Mulai misi %d - %s" % [7+misi_ke,NAMA[misi_ke]], mulai)

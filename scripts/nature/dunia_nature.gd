@@ -2,7 +2,10 @@ extends Node3D
 var w
 var jelajah=preload("res://scripts/nature/jelajah.gd").new()
 var tetap:=Node3D.new()
-var rotor=[]
+var rotor_aset: Array[Node3D] = []
+var panel_aset: Array[Node3D] = []
+var konsol_baterai: Node3D
+var kabinet_baterai: Node3D
 var warga=[]
 var berita=[]
 var rumah=[]
@@ -47,6 +50,83 @@ func pohon(p,s,induk=tetap):
 	b(p+Vector3.UP*s,v(.45,2*s,.45),KAYU,false,induk)
 	for i in 3:
 		bulat(p+v(cos(i*2)*.65,2.2+i*.54,sin(i*2)*.7)*s,v(2.9,2.7,2.9)*s,["368456","54a443","86c34a"][i],induk)
+
+func jembatan_sungai(x: float):
+	# Lantai batu dan pagar logam berada di sisi timur dan barat jembatan.
+	b(v(x,.10,19),v(6,.24,8),"ccd5ce",false,self)
+	for z in range(15,24):
+		b(v(x,.225,z),v(5.7,.025,.045),"91a7a6",false,self)
+	for sisi in [-1,1]:
+		var tepi=x+sisi*3.0
+		b(v(tepi,.7,19),v(.16,.16,8),"426c78",true,self)
+		b(v(tepi,.35,19),v(.10,.10,8),"78a4a7",false,self)
+		for z in [15,17,19,21,23]:
+			b(v(tepi,.45,z),v(.22,.9,.22),"e2e7d7",false,self)
+			bulat(v(tepi,1.0,z),Vector3.ONE*.3,"e6b95d",self)
+
+func pagar_sungai():
+	for sisi in [-1,1]:
+		var z=19.0+sisi*3.55
+		for x in range(-46,4,2):
+			# Bukaan di jembatan dan di tepi danau menjaga akses ke air.
+			if absf(x+36.0)<4.0 or absf(x)<4.0 or x < -44:continue
+			b(v(x,.47,z),v(.20,.94,.20),"d9e1d5",false,self)
+			bulat(v(x,1.0,z),Vector3.ONE*.25,"e5b966",self)
+			b(v(x+1,.75,z),v(2,.12,.12),"527f85",false,self)
+			b(v(x+1,.34,z),v(2,.09,.09),"88aba5",false,self)
+			if x%4==0:
+				bulat(v(x+1,.14,z+sisi*.45),v(.8,.3,.7),"4c9a69",self)
+				bulat(v(x+1,.38,z+sisi*.45),Vector3.ONE*.25,"f4bd61",self)
+
+func bukit_mata_air():
+	# Pita air mengikuti tinggi lereng yang merupakan bagian dari tanah utama.
+	var st=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 24:
+		var titik_air=[]
+		for x in [-86.0+i,-85.0+i]:
+			var tengah=19.0+sin((x+86.0)*.16)*.65
+			var lebar=1.15+(x+86.0)*.045
+			# Tinggi di tengah menghindari permukaan air terpotong lereng.
+			var tinggi_air=maxf(.17,jelajah.tinggi(Vector2(x,tengah))+.18)
+			titik_air.append(v(x,tinggi_air,tengah-lebar))
+			titik_air.append(v(x,tinggi_air,tengah+lebar))
+		for index in [0,2,1,1,2,3]:st.add_vertex(titik_air[index])
+	st.generate_normals()
+	var air=MeshInstance3D.new()
+	air.mesh=st.commit()
+	air.material_override=ShaderMaterial.new()
+	air.material_override.shader=preload("res://aset/nature/arus.gdshader")
+	add_child(air)
+
+func hias_tepi_air():
+	# Bebatuan dan tanaman mengikuti kedua tepi sumber, danau, dan sungai.
+	for x in range(-86,-62,3):
+		var tengah=19.0+sin((x+86.0)*.16)*.65
+		var lebar=1.15+(x+86.0)*.045
+		for sisi in [-1,1]:
+			var z=tengah+sisi*(lebar+.8)
+			var y=jelajah.tinggi(Vector2(x,z))
+			bulat(v(x,y+.18,z),v(1.3,.65,1.0),"899b87",self)
+			bulat(v(x+1.1,y+.27,z+sisi*.8),v(.9,.65,.8),"529b62",self)
+	for i in 20:
+		var a=i*TAU/20.0
+		var x=-54.0+10.2*cos(a)
+		var z=19.0+9.7*sin(a)
+		if absf(x+36.0)<4.5:continue
+		var y=jelajah.tinggi(Vector2(x,z))
+		bulat(v(x,y+.16,z),v(1.4,.55,1.1),"98a69a",self)
+		if i%2==0:
+			bulat(v(x,y+.42,z),v(1.0,.8,1.0),"57a76c",self)
+			bulat(v(x,y+.84,z),Vector3.ONE*.3,["f2c75c","f49785","ecdfbd"][i%3],self)
+	for sisi in [-1,1]:
+		for x in range(-44,5,3):
+			if absf(x+36.0)<4.5 or absf(x)<4.5:continue
+			var z=19.0+sisi*4.5
+			bulat(v(x,.12,z),v(1.05,.45,.9),"99aaa0",self)
+			bulat(v(x+1,.35,z+sisi*.55),v(.8,.65,.8),"54a36c",self)
+			bulat(v(x+1,.68,z+sisi*.55),Vector3.ONE*.25,"f2c75c",self)
+
 func aula(x,z,judul,warna):
 	var p=v(x,0,z)
 	var atap=Node3D.new()
@@ -79,6 +159,36 @@ func aula(x,z,judul,warna):
 	b(p+v(0,5.7,8),v(10,.42,4),PUTIH,false,atap)
 	tanda(p+v(0,6.9,7.7),judul,63)
 	w.jam.lampu(p+v(0,4,0),14)
+func detail_aula(p: Vector3, warna: String):
+	# Pondasi, kusen dan pencahayaan membuat tiap pusat terasa seperti bangunan.
+	for sisi in [-1,1]:
+		b(p+v(sisi*10.2,.10,0),v(.28,.20,14.5),"8c9e9b")
+		b(p+v(0,.10,sisi*7.1),v(20.4,.20,.26),"8c9e9b")
+	b(p+v(0,.39,7.15),v(4.4,.12,1.1),"bdc8c2")
+	for sisi in [-1,1]:
+		b(p+v(sisi*10.0,3,7.18),v(.28,6,.34),"668187")
+		b(p+v(sisi*3.0,2.8,7.3),v(.16,5.4,.16),"d8e6dd")
+		for j in 3:
+			var x=sisi*(4.4+j*2.1)
+			b(p+v(x,3,7.34),v(.08,2.8,.08),"d4e4e0")
+			b(p+v(x,3,7.34),v(1.8,.08,.08),"d4e4e0")
+			b(p+v(x,1.32,7.48),v(1.7,.1,.12),"775343")
+		b(p+v(sisi*8.3,4.8,7.4),v(.5,.22,.18),"f6dc9a").material_override.emission_enabled=true
+	# Rangka atap dan panel peringatan di dekat pintu.
+	b(p+v(0,5.75,7.52),v(19.7,.13,.14),"e5eee6")
+	b(p+v(3.65,1.5,7.5),v(.55,.65,.12),"365962")
+	b(p+v(3.65,1.52,7.58),v(.36,.4,.05),warna)
+
+func detail_panel(panel: Node3D):
+	# Struktur ini mengikuti rotasi panel ketika pemain mengubah sudutnya.
+	for sisi in [-1,1]:
+		b(v(sisi*3,.08,0),v(.15,.15,4.2),"c5d6d6",false,panel)
+		b(v(0,.08,sisi*2),v(6,.15,.14),"a9bec2",false,panel)
+	for x in range(-5,6):
+		b(v(x*.5,.10,0),v(.018,.015,3.9),"9ec7d3",false,panel)
+	for z in [-1.5,-.5,.5,1.5]:
+		b(v(0,.10,z),v(5.9,.015,.022),"8ab5c3",false,panel)
+
 func meja(p,warna):
 	b(p+v(0,.65,0),v(3,1.3,1.4),BESI,true)
 	b(p+v(0,1.35,0),v(3.3,.14,1.55),PUTIH)
@@ -89,7 +199,9 @@ func bangun(d):
 	w=d
 	for n in [tetap,kebun,fasilitas]:add_child(n)
 	jelajah.bangun(self)
-	for p in PUSAT:aula(p[0],p[1],p[2],p[3])
+	for p in PUSAT:
+		aula(p[0],p[1],p[2],p[3])
+		detail_aula(v(p[0],0,p[1]),p[3])
 	for x in [-41,-31,31,41]:meja(v(x,0,-13),"54d4cc")
 	for x in [-6,0,6]:meja(v(x,0,-38),"66cfee")
 	for x in [-15,15,46]:
@@ -128,22 +240,20 @@ func bangun(d):
 	danau.set_shader_parameter("pusat",Vector2(-54,19))
 	danau.set_shader_parameter("lebar",9.0)
 	bulat(v(-54,.04,19),v(19,.3,18),"359fbd",self).material_override=danau
-	for i in 16:b(v(-36,.1,15.25+i*.5),v(6,.16,.47),KAYU)
-	for s in [-1,1]:
-		b(v(-36+s*3,1,19),v(.16,.16,8),KAYU,true)
-		for z in [15,19,23]:b(v(-36+s*3,.5,z),v(.2,1,.2),KAYU)
+	bukit_mata_air()
+	hias_tepi_air()
+	jembatan_sungai(-36.0)
+	pagar_sungai()
 	tanda(v(-36,5,25),"Konservasi Alam")
 	for x in [26,36,46]:
-		var p=v(x,0,-32)
-		b(p+v(0,6,0),v(.7,12,.7),PUTIH,true)
-		var k=Node3D.new()
-		add_child(k)
-		k.position=p+v(0,12,1)
-		rotor.append(k)
-		bulat(Vector3.ZERO,Vector3.ONE*1.6,"e88f3b",k)
-		for i in 3:
-			var a=i*TAU/3
-			b(v(0,3,0).rotated(Vector3.BACK,a),v(.6,6,.26),PUTIH,false,k).rotation.z=a
+		var turbin=preload("res://scripts/nature/aset_misi.gd").buat(self,
+			"Investakidz_Innovation_Nature_Island/Power_Up_the_Island/Wind_Turbine/01_Wind_Turbine.glb",
+			v(x,0,-32), 5.0)
+		var poros=turbin.find_child("Turbine_Rotor_Pivot",true,false) as Node3D
+		if poros:
+			rotor_aset.append(poros)
+		b(v(x,5,-32),v(.7,10,.7),PUTIH,true,self).hide()
+
 	var puncak=jelajah.titik(110,-89)
 	var menara=jelajah.titik(153,0)
 	meter.append(tanda(puncak+v(0,3.6,-3),"Panel kotor",34))
@@ -153,17 +263,18 @@ func bangun(d):
 	var sel=b(stasiun+v(0,1.85,0),v(6,.18,4),"88674a",false,self)
 	sel.rotation.x=.34
 	surya.append(sel)
+	detail_panel(sel)
 	for i in 5:b(v(-2+i,.096,0),v(.035,.012,4),PUTIH,false,sel)
 	for i in 3:b(v(0,.096,i-1),v(6,.012,.035),PUTIH,false,sel)
 	meja(menara+v(6,0,2.7),"efae28")
 	for x in [51,58]:
 		for z in [-9,-16,-23]:
-			b(v(x,.85,z),v(.44,1.7,.44),BESI,true)
-			var panel=b(v(x,1.85,z),v(6,.18,4),"88674a",false,self)
-			panel.rotation.x=.34
-			surya.append(panel)
-			for i in 5:b(v(-2+i,.096,0),v(.035,.012,4),PUTIH,false,panel)
-			for i in 3:b(v(0,.096,i-1),v(6,.012,.035),PUTIH,false,panel)
+			var panel=preload("res://scripts/nature/aset_misi.gd").buat(self,
+				"Investakidz_Innovation_Nature_Island/Power_Up_the_Island/Solar_Panel/01_Interactive_Solar_Panel_Station.glb",
+				v(x,0,z), 2.5)
+			var engsel=panel.find_child("Solar_Panel_Hinge",true,false) as Node3D
+			if engsel:panel_aset.append(engsel)
+
 	for i in 3:
 		var p=v(-51+i*3,0,-4)
 		b(p+Vector3.UP,v(2,2,2),["39975a","efaa29","5386cc"][i],true)
@@ -186,24 +297,19 @@ func bangun(d):
 		for j in 3:
 			b(v(x,.19,12+j*1.3),v(4,.45,1),"875937")
 			for i in 5:bulat(v(x+i*.72-1.44,.56,12+j*1.3),v(.65,.83,.62),"76b04b")
-	for s in [-1,1]:
-		b(v(0,.097,19+s*2.95),v(6,.12,.18),KAYU)
-	for i in 16:b(v(0,.1,15.25+i*.5),v(6,.16,.46),KAYU)
+	jembatan_sungai(0.0)
 	for i in 2+w.jenjang:
 		var p=v(-20+(i-(1+w.jenjang)*.5)*5.6/(2+w.jenjang),0,10)
 		bulat(p,v(1.12,.28,1.12),"654124",kebun)
-		b(p+Vector3.UP*.42,v(.065,.85,.065),"337634",false,kebun)
-		for s in [-1,1]:
-			bulat(p+v(s*.18,.45,0),v(.5,.16,.26),"5ea939",kebun).rotation.z=s*.45
-		for j in 6:
-			var a=j*TAU/6
-			bulat(p+v(cos(a)*.17,.86,sin(a)*.17),v(.26,.16,.26),"ff8738",kebun)
-		bulat(p+Vector3.UP*.94,Vector3.ONE*.27,"ffdd55",kebun)
+		var dewasa = ["08_Sunflower_Mature.glb", "12_Tomato_Mature.glb", "16_Lettuce_Mature.glb"]
+		preload("res://scripts/nature/aset_misi.gd").buat(kebun, "Investakidz_Gardening_Kit/" + dewasa[i % dewasa.size()], p+Vector3.UP*.12, 2.25)
 	for x in [-23,-17]:
 		for z in [8,10,12]:pohon(v(x,0,z),.75,kebun)
 	for x in [-24,-16]:
-		for s in [-1,1]:b(v(x+s,.32,6),v(.25,.64,.6),BESI,false,fasilitas)
-		for j in 3:b(v(x,.68,5.7+j*.3),v(3,.15,.26),KAYU,false,fasilitas)
+		var bangku=preload("res://scripts/nature/aset_misi.gd").buat(fasilitas,"Investakidz_Recycling_Workshop/08_Modular_Park_Bench.glb",v(x,0,6),2.0)
+		if bangku==null:
+			for s in [-1,1]:b(v(x+s,.32,6),v(.25,.64,.6),BESI,false,fasilitas)
+			for j in 3:b(v(x,.68,5.7+j*.3),v(3,.15,.26),KAYU,false,fasilitas)
 	var rng=RandomNumberGenerator.new()
 	rng.seed=418
 	for i in 570:
@@ -236,6 +342,8 @@ func bangun(d):
 		b(peti+v(i-1,.99,-2),v(.99,.12,1.06),"e9b545")
 	meja(jelajah.titik(0,133)+v(0,0,3.6),"ffc144")
 	detail()
+	detail_fasilitas()
+	pasang_aset_misi()
 	preload("res://scripts/inti/optimasi.gd").gabung(tetap)
 func _process(delta):
 	if not w or not w.pemain:return
@@ -258,8 +366,11 @@ func _process(delta):
 		var a=i+w.t*.48
 		kawanan[i].position=v(-49+cos(a)*6,.5+abs(sin(a*3))*.15,19+sin(a)*4)
 		kawanan[i].rotation.y=-a
-	angin=move_toward(angin,1.6 if w.tahap>=19 else 0.0,delta*.65)
-	for k in rotor:k.rotation.z+=delta*angin
+	angin=move_toward(angin,1.6 if w.tahap>=19 else 0.55,delta*.65)
+	for poros in rotor_aset:
+		poros.rotate_object_local(Vector3.BACK, delta * angin)
+	for engsel in panel_aset:
+		engsel.rotation.x = move_toward(engsel.rotation.x, w.kemiringan - .34, delta * .35)
 	for i in warga.size():
 		var data=warga[i]
 		var a=w.t*.63+i
@@ -324,7 +435,9 @@ func detail():
 		for z in [40,46,51]:
 			if jelajah.bebas(x,z):pohon(v(x,0,z),1.4)
 	for x in [-54,-48,-42,19,31,40,53]:
-		for z in [9,25]:pohon(v(x,0,z),1.16)
+		for z in [9,25]:
+			if Vector2((x+54.0)/10.5,(z-19.0)/10.0).length()<1.05:continue
+			pohon(v(x,0,z),1.16)
 	for x in [-56,-52,-48,-44,-40,-32,-28]:
 		for z in [14,24]:bulat(v(x,.16,z),v(1.74,1,1.33),"969888")
 	var mobil=v(-56,0,-8)
@@ -354,6 +467,12 @@ func rumput(rng):
 		var z=rng.randf_range(-218,218)
 		if x< -207 and absf(z+9)<11:continue
 		if not jelajah.bebas(x,z):continue
+		var dekat_bangunan=false
+		for gedung in jelajah.bangunan_baru:
+			if Vector2(x,z).distance_to(gedung)<8.0:
+				dekat_bangunan=true
+				break
+		if dekat_bangunan:continue
 		if absf(x)<14 and absf(z)<16:continue
 		if absf(x)<65 and absf(z)<54 and ((z<0 and (absf(x)<13 or absf(x)>22)) or (x<4 and absf(z-19)<6) or (z>12 and z<25 and x>0)):continue
 		if Vector2(x-99,z-115).length()<14:continue
@@ -367,3 +486,86 @@ func rumput(rng):
 	rumpun.visibility_range_end=70
 	rumpun.add_to_group("rumput")
 	w.add_child(rumpun)
+
+
+func detail_fasilitas():
+	# Peti pengiriman, pipa dan lampu indikator memperjelas fungsi area kerja.
+	for i in 3:
+		var p=v(-52+i*1.7,0,-7)
+		b(p+v(0,.55,0),v(1.45,1.1,1.25),"b88a58")
+		for sisi in [-1,1]:
+			b(p+v(sisi*.61,.55,.64),v(.1,1.05,.08),"84613e")
+			b(p+v(0,.55+sisi*.42,.64),v(1.4,.1,.08),"84613e")
+		b(p+v(0,.62,.69),v(.45,.28,.04),"e6d3aa")
+	for x in [-41,-31,31,41]:
+		# Tombol dan label kontrol berada di depan meja, tanpa collision tambahan.
+		for i in 3:
+			var lampu_kontrol=bulat(v(x-.55+i*.32,1.55,-12.16),v(.16,.08,.16),["55d8a3","f1ca62","ec8065"][i])
+			lampu_kontrol.material_override.roughness=.35
+		b(v(x,1.44,-12.36),v(1.25,.04,.38),"758d93")
+		for i in 5:b(v(x-.48+i*.24,1.47,-12.34),v(.17,.025,.19),"dce8df")
+	for x in [26,36,46]:
+		var p=v(x,0,-32)
+		b(p+v(0,.22,0),v(2.6,.4,2.6),"9eafaa")
+		b(p+v(0,.46,0),v(1.5,.2,1.5),"d4dfd8")
+		b(p+v(.5,1.3,.44),v(.48,.86,.24),"486770")
+		b(p+v(.5,1.45,.58),v(.26,.25,.04),"8dd5c6")
+	for x in [14,26,46]:
+		b(v(x, .12,23.15),v(2.1,.18,1),"acaaa0")
+		for sisi in [-1,1]:
+			b(v(x+sisi*2.0,.65,22.8),v(1.3,.12,.16),"d6e3dd")
+			b(v(x+sisi*2.0,1.7,22.8),v(1.3,.1,.16),"d6e3dd")
+
+
+func pasang_aset_misi():
+	var aset=preload("res://scripts/nature/aset_misi.gd")
+	# Mesin dan alat ditaruh di tepi ruangan, tidak menutupi titik interaksi.
+	var mesin=["01_Plastic_Recycling_Machine.glb","02_Paper_Processing_Machine.glb","03_Metal_Processing_Machine.glb","04_Compost_Machine.glb"]
+	for i in mesin.size():
+		aset.buat(self,"Investakidz_Recycling_Machines/"+mesin[i],v(-42+i*2,0,-17.0),1.3)
+	aset.buat(self,"Investakidz_Conveyor_Station/Recycling_Conveyor_Station.glb",v(-43,0,-9),1.25)
+	aset.buat(self,"Investakidz_Recycling_Workshop/01_Workbench.glb",v(-28,0,-16.7),1.2)
+	aset.buat(self,"Investakidz_Recycling_Workshop/02_Material_Shelf.glb",v(-25.5,0,-16.8),1.1)
+	aset.buat(self,"Investakidz_Waste_Collection/02_Recycling_Trolley.glb",v(-47,0,-7),1.1)
+	aset.buat(self,"Investakidz_Recycling_Workshop/10_Three_Compartment_Recycling_Bin.glb",v(-48,0,-5),1.0)
+	# Peralatan digital dan energi menemani lokasi misi yang sudah ada.
+	var digital="Investakidz_Innovation_Nature_Island/Digital_Detective/"
+	aset.buat(self,digital+"Computer_Workstation/00_Investigation_Workstation_Assembly.glb",v(-7,0,-40),1.3)
+	aset.buat(self,digital+"Investigation_Board/01_Investigation_Board_Evidence_Set.glb",v(7,0,-41),1.25)
+	var energi="Investakidz_Innovation_Nature_Island/Power_Up_the_Island/"
+	aset.buat(self,energi+"Energy_Control_Station/01_Energy_Control_Console.glb",v(34,0,-17),1.25)
+	aset.buat(self,energi+"Energy_Control_Station/02_Battery_Storage_Cabinet.glb",v(38,0,-17),1.25)
+	konsol_baterai=aset.buat(self,energi+"Energy_Control_Station/01_Energy_Control_Console.glb",
+		jelajah.titik(2.8,196), 1.45, -PI / 2)
+	kabinet_baterai=aset.buat(self,energi+"Energy_Control_Station/02_Battery_Storage_Cabinet.glb",
+		jelajah.titik(3.1,193.8), 1.45, -PI / 2)
+	aset.buat(self,energi+"Technician_Workshop/01_Technician_Workbench.glb",v(42,0,-17),1.15)
+	aset.buat(self,energi+"Generator/01_Virtual_Generator_Assembly.glb",v(42,1.1,-17),1.1)
+	aset.buat(self,"Investakidz_Gardening_Kit/03_Compost_Bucket.glb",v(-22,0,7),1.4)
+	aset.buat(self,"Investakidz_Gardening_Kit/02_Seed_Pouch.glb",v(-21,0,7),1.6)
+
+
+func pantau_daya(beban: Array, kebutuhan: Array, cadangan: int):
+	for i in range(1, 5):
+		var sakelar = konsol_baterai.find_child("Allocation_Switch_%d_Rocker" % i,true,false) as Node3D
+		if sakelar:
+			if not sakelar.has_meta("sudut_awal"):
+				sakelar.set_meta("sudut_awal", sakelar.rotation.x)
+			sakelar.rotation.x = float(sakelar.get_meta("sudut_awal")) - (.28 if beban[i-1] == kebutuhan[i-1] else 0.0)
+		var indikator = konsol_baterai.find_child("Allocation_Indicator_Light_%d" % i,true,false) as MeshInstance3D
+		sorot_indikator(indikator, beban[i-1] == kebutuhan[i-1])
+	for i in range(1, 6):
+		var segmen = kabinet_baterai.find_child("Battery_Charge_Segment_%02d" % i,true,false) as MeshInstance3D
+		sorot_indikator(segmen, i <= cadangan)
+
+func sorot_indikator(node: MeshInstance3D, aktif: bool):
+	if not node: return
+	if not aktif:
+		node.material_override = null
+		return
+	if node.material_override: return
+	var bahan = StandardMaterial3D.new()
+	bahan.albedo_color = Color("63eda0")
+	bahan.emission_enabled = true
+	bahan.emission = bahan.albedo_color
+	node.material_override = bahan

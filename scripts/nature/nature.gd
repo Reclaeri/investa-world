@@ -29,6 +29,13 @@ const TARGET=[
 	[0,134,"Mercusuar • Pandu kapal ke pantai"],
 	[-12,25,"Pulau pulih! Kembali ke Main Plaza"]]
 const AWAL=[0,7,13,22]
+const STASIUN = [
+	[Vector3(-36, 0, -1), "Bersihkan dan pilah", "Praktik daur ulang"],
+	[Vector3(0, 0, -24), "Periksa bukti", "Praktik investigasi"],
+	[Vector3(36, 0, -1), "Servis pembangkit", "Praktik energi"],
+]
+var pilah_tersimpan:=0
+var progres_bengkel:Dictionary={}
 var teluk_bersih=false
 var petunjuk_aksi:="Interaksi"
 var misi_aktif:int:
@@ -67,6 +74,27 @@ static var sesi:Dictionary={}
 static var terkredit:Dictionary={}
 var dipulihkan:=false
 var dekat_orang:=-1
+var waktu_air:=0.0
+
+func gerak_medan(arah: Vector3, delta: float) -> Vector3:
+	var p := Vector2(pemain.position.x, pemain.position.z)
+	var sungai := p.x >= -66.0 and p.x <= 4.0 and absf(p.y - 19.0) < 3.0
+	var danau := ((p - Vector2(-54, 19)) / Vector2(9.5, 9.0)).length() < 1.0
+	var teluk := p.x >= -266.5 and p.x <= -209.5 and absf(p.y + 10.0) < 7.0
+	var jembatan := (absf(p.x + 36.0) < 3.0 or absf(p.x) < 3.0) and absf(p.y - 19.0) < 4.0
+	var titian_teluk := absf(p.x + 227.0) < 2.0 and absf(p.y + 10.0) < 8.0
+	var masuk := (sungai or danau or teluk) and not jembatan and not titian_teluk and pemain.position.y < 0.5
+	badan.di_air = masuk
+	if not masuk:
+		waktu_air = 0.0
+		badan.position.y = move_toward(badan.position.y, 0.0, delta * 3.0)
+		return super.gerak_medan(arah, delta)
+	waktu_air += delta
+	badan.position.y = move_toward(badan.position.y, -0.7 + sin(waktu_air * 5.0) * 0.05, delta * 3.0)
+	if terkunci or duduk:
+		return Vector3.ZERO
+	return arah * 4.0 + Vector3(1.6, 0.0, 0.0)
+
 func bangun_dunia():
 	add_child(dunia)
 	dunia.bangun(self)
@@ -75,6 +103,8 @@ func _ready():
 	super._ready()
 	pemain.position=Vector3(0,.3,14)
 	add_child(jam)
+	for stasiun in STASIUN:
+		dunia.tanda(stasiun[0] + Vector3.UP * 2.8, stasiun[2], 34)
 	grafik=preload("res://scripts/inti/grafik.gd").new()
 	add_child(grafik)
 	penanda=dunia.tanda(Vector3.ZERO,"▼",72)
@@ -87,9 +117,14 @@ func _ready():
 	tugas.offset_right=-14
 	tugas.offset_top=112
 	var kotak_tugas=StyleBoxFlat.new()
-	kotak_tugas.bg_color=Color("143846e8")
+	kotak_tugas.bg_color=Color("143846ef")
+	kotak_tugas.border_color=Color("8bcfc4")
+	kotak_tugas.set_border_width_all(2)
+	kotak_tugas.shadow_color=Color("0a202b88")
+	kotak_tugas.shadow_size=7
+	kotak_tugas.shadow_offset=Vector2(0,4)
 	kotak_tugas.set_corner_radius_all(16)
-	kotak_tugas.set_content_margin_all(12)
+	kotak_tugas.set_content_margin_all(14)
 	tugas.add_theme_stylebox_override("normal",kotak_tugas)
 	tugas.add_theme_font_size_override("font_size",18)
 	tugas.add_theme_constant_override("outline_size",1)
@@ -103,8 +138,9 @@ func _ready():
 	barang=Node3D.new()
 	badan.add_child(barang)
 	barang.position=Vector3(0,.83,-.7)
-	dunia.b(Vector3.ZERO,Vector3(.94,.52,.64),"bd7337",false,barang)
-	for y in [-.17,.17]:dunia.b(Vector3(0,y,0),Vector3(.99,.08,.68),"f8cb78",false,barang)
+	var keranjang_model=preload("res://scripts/nature/aset_misi.gd").buat(barang,"Investakidz_Waste_Collection/01_Collection_Basket.glb",Vector3(0,-.25,0),1.25)
+	if keranjang_model==null:
+		dunia.b(Vector3.ZERO,Vector3(.94,.52,.64),"bd7337",false,barang)
 	if sudah_pilih:muat()
 
 func muat():
@@ -117,17 +153,13 @@ func muat():
 	if sesi.has(jenjang) or cfg.load(berkas)==OK:
 		tahap=clampi(cfg.get_value("misi","tahap",0),0,TARGET.size()-1)
 		ambil=cfg.get_value("misi","ambil",[])
+		pilah_tersimpan=cfg.get_value("misi","pilah_3d",0)
+		progres_bengkel=cfg.get_value("misi","bengkel_3d",{})
 		teluk_bersih=cfg.get_value("misi","teluk",tahap>1 or not cfg.get_value("misi","ambil",[]).is_empty())
 		foto_bukti=cfg.get_value("misi","foto",false)
 		kemiringan=cfg.get_value("misi","kemiringan",.34)
 		kunjungan=cfg.get_value("jelajah","lokasi",[])
 		muatan=cfg.get_value("misi","muatan",0)
-	var hak=int(tahap>=7)+int(tahap>=13)+int(tahap>=22)
-	var tambahan=maxi(0,hak-terkredit.get(jenjang,0))
-	xp+=tambahan*100
-	koin+=tambahan*50
-	bintang+=tambahan
-	terkredit[jenjang]=hak
 	perbarui()
 
 func simpan():
@@ -135,6 +167,8 @@ func simpan():
 	cfg.set_value("misi","tahap",tahap)
 	cfg.set_value("misi","foto",foto_bukti)
 	cfg.set_value("misi","teluk",teluk_bersih)
+	cfg.set_value("misi","pilah_3d",pilah_tersimpan)
+	cfg.set_value("misi","bengkel_3d",progres_bengkel.duplicate())
 	cfg.set_value("misi","kemiringan",kemiringan)
 	cfg.set_value("misi","ambil",ambil.duplicate())
 	cfg.set_value("misi","muatan",muatan)
@@ -158,9 +192,10 @@ func perbarui():
 			add_child(n)
 			n.position=Vector3(SAMPAH[i][0],.3,SAMPAH[i][1])
 			n.scale=Vector3.ONE*(1.45 if jenjang==0 else 1.0)
-			var c=["9eb83b","5ebde5","f7dcab","9099a0"][i%(jenjang+2)]
-			dunia.b(Vector3.ZERO,Vector3(.58,.55,.42),c,false,n).rotation.z=.25
-			dunia.b(Vector3(0,.3,0),Vector3(.24,.16,.25),c,false,n)
+			var jenis=i%(jenjang+2)
+			var model_sampah=preload("res://scripts/nature/aset_misi.gd").sampah(n,jenis,2.0,int(i/(jenjang+2)))
+			if model_sampah == null:
+				dunia.b(Vector3.ZERO,Vector3(.5,.25,.35),"e6bb65",false,n)
 			sampah[i]=n
 	if tahap==7 and not dunia.kebun.visible:
 		dunia.kebun.scale=Vector3.ONE*.01
@@ -170,6 +205,8 @@ func perbarui():
 		tumbuh.tween_property(dunia.kebun,"position",Vector3.ZERO,1.4)
 	dunia.kebun.visible=tahap>=7
 	if tahap>=7:dunia.warga[5][2]=Vector3(-20,0,7.4)
+	if tahap>=21:
+		dunia.pantau_daya([2,3,2,1],[2,3,2,1],5 if jenjang==2 else 0)
 	if tahap>=22:
 		for p in [Vector3(-36,4,-11),Vector3(0,4,-36),Vector3(26,4,24),Vector3(-19,4,8)]:jam.lampu(p,12.0)
 	dunia.fasilitas.visible=tahap>=6
@@ -183,7 +220,11 @@ func perbarui():
 	for l in dunia.lamp:
 		l.material_override.emission_enabled=tahap>=22
 		l.material_override.emission=Color("ffdb62")
-	if tahap==22:selesai[4]=true
+	if tahap==22:
+		selesai[4]=true
+		if not portal.has(0): gerbang(Vector3(-12,0,25),0,"Main Plaza")
+		for tombol_ui in ui.find_children("*", "Button", true, false):
+			if tombol_ui.text == "Kembali ke Lobby": tombol_ui.show()
 	barang.visible=tahap in [1,3,5,6,16,18]
 	for c in barang.get_children():
 		if c.name.begins_with("Isi"):c.queue_free()
@@ -204,6 +245,7 @@ func lanjut():
 		xp+=100
 		koin+=50
 		bintang+=1
+		simpan_progres()
 		confetti(pemain.position+Vector3.UP)
 		buka_panel(["Taman sudah hijau!","Digital Guardian menyetujui pengumuman.","Engineer Volt • Semua fasilitas menyala!"][id]+"\nLencana "+BADGE[id]+"\n+100 XP    +50 koin    +1 bintang")
 		tombol(panel,"Lanjut ke "+MISI[id+1] if id<2 else "Selesai",tutup_panel)
@@ -255,18 +297,22 @@ func arahkan():
 	for i in dunia.warga.size():
 		if dunia.warga[i][0].visible and pemain.position.distance_to(dunia.warga[i][0].position)<2.5:dekat_orang=i
 
-func gerak_medan(arah:Vector3,_delta:float)->Vector3:
-	return arah*(5.5 if badan.di_air else (16.0 if pemain.position.length()>68 else 10.0))
-
 func latihan_dekat():
 	for id in LATIHAN:
 		if tahap==22 and pemain.position.distance_to(tujuan_dunia(110,-89) if id==16 else LATIHAN[id])<2.6:return id
 	return 0
 
+func stasiun_dekat() -> int:
+	for i in STASIUN.size():
+		if pemain.position.distance_to(STASIUN[i][0]) < 2.6:
+			return i
+	return -1
+
 func area_npc():
 	if not dipulihkan:return 0
 	if tahap<22 and pemain.position.distance_to(sasaran)<2.6:return 1
 	if latihan_dekat():return 3
+	if stasiun_dekat() >= 0:return 4
 	return 2 if dekat_orang>=0 else 0
 
 func _physics_process(delta):
@@ -300,10 +346,14 @@ func _physics_process(delta):
 				break
 	tombol_bicara.text="Bicara (F)" if area_npc()==2 else petunjuk_aksi+" (F)"
 	if area_npc()==3:tombol_bicara.text="Ulangi "+preload("res://scripts/nature/lapangan.gd").JUDUL[latihan_dekat()]+" (F)"
+	if area_npc()==4:tombol_bicara.text="Buka %s (F)" % STASIUN[stasiun_dekat()][2].to_lower()
 	petunjuk.text="" if terkunci or area_npc() else "M untuk peta   •   Ikuti panah ke tujuan"
 	if petunjuk_lokasi!="" and area_npc()==0:petunjuk.text=petunjuk_lokasi
 func buka_misi():
 	if terkunci or not area_npc():return
+	if area_npc()==4:
+		await buka_stasiun(STASIUN[stasiun_dekat()][1])
+		return
 	if area_npc()==3:
 		terkunci=true
 		await kerja_lapangan(latihan_dekat())
@@ -345,6 +395,12 @@ func buka_misi():
 				terkunci=false
 				return
 		lanjut()
+		return
+	if tahap==2:
+		await pilah_3d()
+		return
+	if tahap in [3,5,18]:
+		await bengkel_3d()
 		return
 	if tahap in [6,16] or (tahap==11 and not foto_bukti):
 		await kerja_lapangan()
@@ -456,3 +512,54 @@ func ekspedisi():
 		if tahap==9:
 			buka_panel("Poster berhasil dipulihkan\nFestival Hijau • 12 Mei 2026 • Taman Warga\nTemui peneliti di Observatorium untuk memeriksa asal foto.")
 			tombol(panel,"Simpan ke tablet",tutup_panel)
+
+
+func pilah_3d():
+	ui.hide()
+	grafik.hide()
+	var lapis=CanvasLayer.new()
+	lapis.layer=25
+	add_child(lapis)
+	var permainan=preload("res://scripts/nature/pemilahan_3d.gd").new()
+	lapis.add_child(permainan)
+	permainan.mulai(self)
+	var berhasil=await permainan.selesai
+	lapis.queue_free()
+	ui.show()
+	grafik.show()
+	if berhasil:lanjut()
+	else:terkunci=false
+
+
+func bengkel_3d():
+	ui.hide()
+	grafik.hide()
+	var lapis=CanvasLayer.new()
+	lapis.layer=25
+	add_child(lapis)
+	var permainan=preload("res://scripts/nature/bengkel_3d.gd").new()
+	lapis.add_child(permainan)
+	permainan.mulai(self)
+	var berhasil=await permainan.selesai
+	lapis.queue_free()
+	ui.show()
+	grafik.show()
+	if berhasil:lanjut()
+	else:terkunci=false
+
+
+func buka_stasiun(kelompok: String):
+	terkunci = true
+	ui.hide()
+	grafik.hide()
+	var lapis = CanvasLayer.new()
+	lapis.layer = 25
+	add_child(lapis)
+	var permainan = preload("res://scripts/nature/stasiun_interaktif.gd").new()
+	lapis.add_child(permainan)
+	permainan.mulai(self, kelompok)
+	await permainan.selesai
+	lapis.queue_free()
+	ui.show()
+	grafik.show()
+	terkunci = false
