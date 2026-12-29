@@ -134,6 +134,11 @@ func npc(p: Vector3, nama: String, ucapan: String, baju: Color, arah: Vector3):
 	n.sapa.font_size = 40
 	n.sapa.outline_size = 12
 	n.add_child(n.sapa)
+	preload("res://scripts/inti/model_warga.gd").pasang(n, hash(nama), 1.38)
+	for mesh in n.find_children("*", "MeshInstance3D", true, false):
+		if not mesh.visible:
+			mesh.queue_free()
+	n.set_meta("model_warga", true)
 
 func pulau():
 	super.pulau()

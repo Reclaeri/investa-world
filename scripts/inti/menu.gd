@@ -72,9 +72,8 @@ func _ready():
 	atur_ukuran()
 
 func atur_ukuran():
-	var k = minf(size.x / UKURAN.x, size.y / UKURAN.y)
-	kanvas.scale = Vector2(k, k)
-	kanvas.position = (size - UKURAN * k) / 2
+	kanvas.scale = Vector2(size.x / UKURAN.x, size.y / UKURAN.y)
+	kanvas.position = Vector2.ZERO
 
 # tombol transparan di atas tombol pada gambar
 func area(r: Rect2, aksi: Callable):
@@ -291,13 +290,20 @@ func konfirmasi_reset():
 
 func reset_progres():
 	for i in 3:
-		for nama in ["progres_%d.cfg", "nature_%d.cfg", "kindness_%d.cfg"]:
+		for nama in ["progres_%d.cfg", "nature_%d.cfg", "kindness_%d.cfg", "misi4_%d.cfg"]:
 			var path = "user://" + (nama % i)
 			if FileAccess.file_exists(path):
 				var error = DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 				if error != OK:
 					push_warning("Gagal menghapus " + path)
+	var legacy = "user://misi4.cfg"
+	if FileAccess.file_exists(legacy):
+		var error = DirAccess.remove_absolute(ProjectSettings.globalize_path(legacy))
+		if error != OK:
+			push_warning("Gagal menghapus " + legacy)
 	Dunia.muat_progres()
+	load("res://misi4/progres.gd").d.clear()
+	load("res://misi4/progres.gd").jenjang_aktif = -1
 	load("res://scripts/nature/nature.gd").sesi.clear()
 	load("res://scripts/nature/nature.gd").terkredit.clear()
 	load("res://scripts/kindness/kindness.gd").misi_ke = 0
@@ -395,9 +401,34 @@ func pilih(i: int, pusat: Vector2):
 
 func cara_bermain():
 	buka_layar(load("res://aset/ui/cara.png"))
+	# Petunjuk di gambar lama ditimpa agar sesuai dengan kontrol sekarang.
+	petunjuk_gambar(Rect2(655, 140, 292, 63), "Bergerak", Color("faf4e8"), 24, Color("071936"), false)
+	petunjuk_gambar(Rect2(505, 297, 123, 43), "PANAH", Color("6b3de4"), 26, Color.WHITE, true)
+	petunjuk_gambar(Rect2(655, 297, 292, 43), "Kamera / klik kanan", Color("faf4e9"), 22, Color("071936"), false)
+	petunjuk_gambar(Rect2(655, 365, 292, 43), "Konfirmasi pindah pulau", Color("fcf3e5"), 21, Color("071936"), false)
+	petunjuk_gambar(Rect2(505, 431, 123, 40), "E", Color("ea5255"), 30, Color.WHITE, true)
+	petunjuk_gambar(Rect2(655, 431, 292, 43), "Interaksi NPC / benda", Color("fbf1e2"), 22, Color("071936"), false)
 	tombol_gambar(Rect2(563, 546, 228, 65), tutup_layar)
 	kilau(layar, Vector2(720, 45), Vector2(220, 40), 18)
 	kilau(layar, Vector2(200, 300), Vector2(190, 260), 16)
+
+func petunjuk_gambar(r: Rect2, teks: String, warna: Color, ukuran: int, huruf: Color, tengah: bool):
+	var latar = ColorRect.new()
+	latar.position = r.position
+	latar.size = r.size
+	latar.color = warna
+	latar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layar.add_child(latar)
+	var label = Label.new()
+	label.position = r.position
+	label.size = r.size
+	label.text = teks
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if tengah else HORIZONTAL_ALIGNMENT_LEFT
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", ukuran)
+	label.add_theme_color_override("font_color", huruf)
+	layar.add_child(label)
 
 func buka_layar(tex: Texture2D):
 	tutup_layar()
@@ -462,7 +493,14 @@ func mulai(i: int):
 	Dunia.jenjang = i
 	Dunia.muat_progres()
 	Dunia.sudah_pilih = true
-	Dunia.prolog_baru = true
+	var tujuan_akhir = tujuan
+	var melanjutkan = Dunia.area_terkunci > 0
+	if Dunia.area_terkunci == 0 and tujuan == "res://scenes/knowledge.tscn":
+		Dunia.area_terkunci = 1
+		Dunia.simpan_progres()
+	if Dunia.area_terkunci > 0:
+		tujuan_akhir = "res://scenes/%s.tscn" % Dunia.SCENE[Dunia.area_terkunci]
+	Dunia.prolog_baru = not melanjutkan
 	# Lepas atlas menu sebelum Godot memuat model 3D.
 	var penutup = ColorRect.new()
 	penutup.color = Color("183453")
@@ -479,7 +517,7 @@ func mulai(i: int):
 		gambar_menu.texture = null
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var hasil = get_tree().change_scene_to_file(tujuan)
+	var hasil = get_tree().change_scene_to_file(tujuan_akhir)
 	if hasil != OK:
 		status.text = "Gagal membuka area. " + error_string(hasil)
 		var ulang = Button.new()

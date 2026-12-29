@@ -111,6 +111,7 @@ func _ready():
 	penanda.modulate=Color("ffcf33")
 	penanda.no_depth_test=true
 	penanda.visibility_range_end=0
+	penanda.visible=false
 	tugas=tulisan(ui,"",19)
 	tugas.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	tugas.offset_left=-415
@@ -130,11 +131,13 @@ func _ready():
 	tugas.add_theme_constant_override("outline_size",1)
 	tugas.add_theme_color_override("font_color",Color("fff2cf"))
 	tugas.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	tugas.hide() # Rincian misi tersedia lewat tombol Quest.
 	var peta=preload("res://scripts/nature/peta_mini.gd").new()
 	catatan=tulisan(ui,"",17)
-	catatan.position=Vector2(18,322)
+	catatan.position=Vector2(18,336)
 	peta.w=self
 	ui.add_child(peta)
+	peta_control=peta
 	barang=Node3D.new()
 	badan.add_child(barang)
 	barang.position=Vector3(0,.83,-.7)
@@ -142,6 +145,36 @@ func _ready():
 	if keranjang_model==null:
 		dunia.b(Vector3.ZERO,Vector3(.94,.52,.64),"bd7337",false,barang)
 	if sudah_pilih:muat()
+
+func daftar_quest() -> Array:
+	var hasil = []
+	for i in MISI.size():
+		var urutan = []
+		for j in range(AWAL[i], AWAL[i + 1]):
+			urutan.append(TARGET[j][2])
+		var status = "Selesai" if tahap >= AWAL[i + 1] else "Sedang berjalan" if tahap >= AWAL[i] else "Belum dimulai"
+		var sekarang = urutan.size() if status == "Selesai" else tahap - AWAL[i] if status == "Sedang berjalan" else 0
+		hasil.append({"judul": "Misi %d: %s" % [13 + i, MISI[i]], "status": status, "langkah": urutan, "sekarang": sekarang})
+	return hasil
+
+func tujuan_quest() -> Vector3:
+	return sasaran if dipulihkan else Vector3.INF
+
+func posisi_interaksi() -> Vector3:
+	var area = area_npc()
+	if area == 2 and dekat_orang >= 0:
+		return dunia.warga[dekat_orang][0].global_position
+	if area == 3:
+		var id = latihan_dekat()
+		return tujuan_dunia(110, -89) if id == 16 else LATIHAN.get(id, Vector3.INF)
+	if area == 4:
+		return STASIUN[stasiun_dekat()][0]
+	return sasaran if area == 1 else Vector3.INF
+
+func teks_interaksi() -> String:
+	if DisplayServer.is_touchscreen_available():
+		return "Sentuh untuk interaksi"
+	return "E   Tekan E untuk interaksi"
 
 func muat():
 	dipulihkan=true
@@ -344,9 +377,6 @@ func _physics_process(delta):
 				petunjuk_lokasi=lokasi_baru[3]
 				catatan.text+="\n"+lokasi_baru[2]
 				break
-	tombol_bicara.text="Bicara (F)" if area_npc()==2 else petunjuk_aksi+" (F)"
-	if area_npc()==3:tombol_bicara.text="Ulangi "+preload("res://scripts/nature/lapangan.gd").JUDUL[latihan_dekat()]+" (F)"
-	if area_npc()==4:tombol_bicara.text="Buka %s (F)" % STASIUN[stasiun_dekat()][2].to_lower()
 	petunjuk.text="" if terkunci or area_npc() else "M untuk peta   •   Ikuti panah ke tujuan"
 	if petunjuk_lokasi!="" and area_npc()==0:petunjuk.text=petunjuk_lokasi
 func buka_misi():

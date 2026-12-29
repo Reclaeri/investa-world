@@ -44,7 +44,7 @@ func _ready():
 	teks.reparent(desa.ui,false)
 	teks.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	teks.grow_horizontal = Control.GROW_DIRECTION_END
-	teks.position = Vector2(16,285)
+	teks.position = Vector2(16,242)
 	teks.custom_minimum_size = Vector2(230,34)
 	teks.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	teks.mouse_filter = Control.MOUSE_FILTER_IGNORE

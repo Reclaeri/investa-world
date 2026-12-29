@@ -11,7 +11,7 @@ func _ready():
 			Vector3(-1,6,-6),Vector3(-7,4,-9),Vector3(-7,4,-20)],
 		["Kindness Village", "Lewati portal jingga. Bantu warga memperbaiki jembatan dan menyiapkan festival.",
 			Vector3(-3,6,6),Vector3(-6,4,0),Vector3(-17.5,4,0)],
-		["Pilih petualanganmu!", "Dekati portal untuk masuk. Saat bertemu pemberi misi, tekan F untuk berbicara.",
+		["Pilih petualanganmu!", "Dekati portal untuk masuk. Saat bertemu pemberi misi, tekan E untuk berbicara.",
 			Vector3(-6,8,20),Vector3(0,3,17),Vector3(0,1,5)]
 	]
 

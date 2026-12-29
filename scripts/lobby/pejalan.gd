@@ -40,7 +40,7 @@ func bentuk(i):
 	var baju = Color(["eb6758","259ca2","ffb836","9471d9","589be4","ef719e","54ab66","f58140"][i%8])
 	var kulit = Color(["edb28a","bd8058","ffd0a1"][i%3])
 	var rambut = Color(["342239","512e22","241e28","804727"][i%4])
-	n.scale = Vector3.ONE*acak.randf_range(0.86,1.06)
+	n.scale = Vector3.ONE
 	w.balok(Vector3(0,0.96,0),Vector3(0.68,0.72,0.44),baju,false,n)
 	w.balok(Vector3(0,1.64,0),Vector3(0.72,0.65,0.64),kulit,false,n)
 	w.balok(Vector3(0,1.94,0),Vector3(0.78,0.23,0.7),rambut,false,n)
@@ -56,6 +56,7 @@ func bentuk(i):
 			var lebar = 0.29 if kaki else 0.2
 			w.balok(Vector3(0,-0.24,0),Vector3(lebar,0.5,lebar),Color("314365") if kaki else baju,false,sendi)
 			w.balok(Vector3(0,-0.55,-0.04),Vector3(lebar,0.18,lebar+0.08),Color("fff5dc") if kaki else kulit,false,sendi)
+	preload("res://scripts/inti/model_warga.gd").pasang(n, i, 1.2, true, true)
 	return n
 
 func pilih(w):

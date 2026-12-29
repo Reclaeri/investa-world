@@ -270,7 +270,7 @@ func lokasi(i):
 			for x in [5,9,13]:
 				for z in [-5,5]:
 					d.b(p+Vector3(x,1.4,z),Vector3(3.8,2.8,4),WARNA if x==9 else "cb6b36",true)
-					for rusuk in 5:d.b(p+Vector3(x,1.4,z+1.6-rusuk*.8),Vector3(3.9,2.85,.14),KREM)
+					for garis in 5:d.b(p+Vector3(x,1.4,z+1.6-garis*.8),Vector3(3.9,2.85,.14),KREM)
 		11:
 			for x in [-8,-4,0,4,8]:
 				var m=p+Vector3(x,0,7)

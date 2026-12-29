@@ -59,6 +59,7 @@ func bangun(w):
 			w.balok(Vector3(0,-0.19,0),Vector3(0.2,0.44,0.29),baju,false,tangan)
 			w.bola(Vector3(0,-0.48,0),0.135,kulit,tangan)
 			anggota.append_array([kaki,tangan])
+		preload("res://scripts/inti/model_warga.gd").pasang(n, i, 1.2, true, true)
 		warga.append({"n":n,"t":tubuh,"anggota":anggota,"asal":awal,"tujuan":akhir,"diam":0.0,"fase":float(i),"laju":1.15+0.22*(i%4)})
 		n.rotation.y = atan2(awal.x-akhir.x,awal.z-akhir.z)
 

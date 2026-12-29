@@ -323,9 +323,19 @@ func bangun(d):
 		else:
 			bulat(p,v(1.8,1.4,1.7),"509839")
 			for j in 4:bulat(p+v(cos(j)*.55,.52,sin(j)*.55),v(.3,.28,.3),["f98975","ffce41",PUTIH][j%3])
+	var model_misi = {
+		"Eco Engineer": ["Eco_Engineer_3D.glb", 1.22],
+		"Digital Guardian": ["Digital_Guardian_3D.glb", 1.24],
+		"Engineer Volt": ["Engineer_Volt_3D.glb", 1.2],
+		"Peneliti": ["Peneliti_3D.glb", 1.25]}
 	for data in [[-6,0,"Eco Engineer","35ae68"],[4,-26,"Digital Guardian","347fca"],[32,2,"Engineer Volt","e99839"],[6,-34,"Peneliti","56afc7"],[-11,3,"Pemandu","db5872"],[-20,4,"Penjaga taman","32bb84"],[24,30,"Warga","df9342"],[40,-23,"Teknisi","549adb"],[-33,-2,"Petugas","65c980"]]:
 		var orang=penduduk(Color(data[3]))
 		add_child(orang)
+		if model_misi.has(data[2]):
+			var model: Array = model_misi[data[2]]
+			preload("res://scripts/inti/model_warga.gd").pasang_aset(orang, "res://aset/karakter/" + model[0], model[1], false, true)
+		else:
+			preload("res://scripts/inti/model_warga.gd").pasang(orang, warga.size(), 1.2, true, true)
 		orang.position=v(data[0],0,data[1])
 		var nama=tanda(orang.position+Vector3.UP*2.7,data[2],28)
 		warga.append([orang,nama,orang.position])

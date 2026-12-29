@@ -286,6 +286,8 @@ func warga_baru(induk: Node, p: Vector3, hadap: float, gaya: String, skala := 1.
 	n.position = p
 	n.rotation.y = hadap
 	induk.add_child(n)
+	if skala >= 1.3 and gaya in ["ngobrol", "tari"]:
+		preload("res://scripts/inti/model_warga.gd").pasang(n, nomor_warga, 1.38, false)
 	return n
 
 # Satu sisi untuk warga, sisi satunya tetap bisa diduduki pemain.
@@ -465,6 +467,18 @@ func ramaikan():
 			["Ramai sekali hari ini!", "Ayo jajan, tapi jangan lupa menabung.", "Lampunya cantik!", "Mau ke perpustakaan?"][jalan_n % 4],
 			BAJU[jalan_n % BAJU.size()], Vector3(arah.x, 0, arah.y))
 		rapikan_warga(w.get_child(indeks))
+		if jalan_n % 6 < 2:
+			var anak = w.get_child(indeks)
+			for bagian in anak.get_children():
+				if bagian != anak.sapa:
+					bagian.queue_free()
+			anak.kaki.clear()
+			anak.tangan.clear()
+			var path_model = "res://aset/karakter/Anak_Sekolah_Cowok_3D.glb" if jalan_n % 6 == 0 else "res://aset/karakter/Anak_Sekolah_Cewek_3D.glb"
+			var model_anak = load(path_model).instantiate()
+			model_anak.scale = Vector3.ONE * 1.5
+			anak.add_child(model_anak)
+			anak.sapa.position.y = 2.8
 		jalan_n += 1
 	# kendaraan tambahan
 	var K = load("res://scripts/knowledge/kendaraan.gd")
@@ -477,6 +491,8 @@ func ramaikan():
 	w.get_node("Waktu").cat_bahan = simpanan.values()
 
 func rapikan_warga(c: Node3D):
+	if c.has_meta("model_warga"):
+		return
 	Optimasi.gabung(c, 0, 0.0)
 	for kaki in c.kaki:
 		Optimasi.gabung(kaki, 0, 0.0)

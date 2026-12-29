@@ -1,5 +1,5 @@
 extends Node
-# Dekat bangku muncul tombol "Duduk" (atau tekan F). Spasi atau F untuk berdiri.
+# Dekat bangku muncul tombol "Duduk" (atau tekan E). Spasi atau E untuk berdiri.
 var boleh_duduk: Callable
 
 static func tandai(induk: Node3D, posisi: Vector3, putar := 0.0):
@@ -17,7 +17,7 @@ var spasi_sebelum := false
 
 func _ready():
 	dunia = get_parent()
-	tombol = dunia.tombol(dunia.ui, "Duduk (F)", ganti)
+	tombol = dunia.tombol(dunia.ui, "Duduk (E)", ganti)
 	tombol.focus_mode = Control.FOCUS_NONE
 	tombol.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	tombol.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -27,7 +27,7 @@ func _ready():
 func _physics_process(_d):
 	if not dunia.duduk:
 		kursi = null
-		if not dunia.terkunci and (not boleh_duduk.is_valid() or boleh_duduk.call()):
+		if not dunia.terkunci and dunia.area_npc() == 0 and (not boleh_duduk.is_valid() or boleh_duduk.call()):
 			var jarak := 2.5
 			for k in get_tree().get_nodes_in_group("kursi"):
 				var d: float = k.global_position.distance_to(dunia.pemain.position)
@@ -35,10 +35,10 @@ func _physics_process(_d):
 					kursi = k
 					jarak = d
 	tombol.visible = kursi != null and not dunia.terkunci
-	var f := Input.is_physical_key_pressed(KEY_F)
-	if f and not tekan_sebelum and tombol.visible:
+	var e := Input.is_physical_key_pressed(KEY_E)
+	if e and not tekan_sebelum and tombol.visible:
 		ganti()
-	tekan_sebelum = f
+	tekan_sebelum = e
 	# berdiri saat spasi dilepas, supaya karakter tidak langsung melompat
 	var spasi := Input.is_physical_key_pressed(KEY_SPACE)
 	if dunia.duduk and spasi_sebelum and not spasi:
@@ -58,4 +58,4 @@ func ganti():
 	p.position = kursi.global_position + (Vector3.ZERO if dunia.duduk else depan * 1.3 + Vector3(0, 0.1, 0))
 	p.reset_physics_interpolation()
 	dunia.badan.rotation.y = atan2(-depan.x, -depan.z)
-	tombol.text = "Berdiri (F)" if dunia.duduk else "Duduk (F)"
+	tombol.text = "Berdiri (E)" if dunia.duduk else "Duduk (E)"

@@ -35,7 +35,7 @@ func atur():
 	var layar=get_viewport_rect().size
 	skala=minf((layar.x-38)/620.,(layar.y-36)/554.) if besar else 1.65
 	size=Vector2(620,554)*skala if besar else Vector2(229,180)
-	position=(layar-size)*.5 if besar else Vector2(16,100)
+	position=(layar-size)*.5 if besar else Vector2(16,58)
 	z_index=30 if besar else 0
 	tombol.text="Tutup (M)" if besar else "M"
 	tombol.size=Vector2(91 if besar else 27,25)

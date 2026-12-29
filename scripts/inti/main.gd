@@ -52,13 +52,16 @@ static var jenjang := 0
 static var xp := 0
 static var koin := 0
 static var bintang := 0
+static var jarak_kamera := 12.0
 static var soal_tersimpan := {}
+static var area_terkunci := 0
 
 static func muat_progres():
 	var cfg = ConfigFile.new()
 	selesai = {}
 	koin_diambil = {}
 	soal_tersimpan = {}
+	area_terkunci = 0
 	xp = 0
 	koin = 0
 	bintang = 0
@@ -66,6 +69,7 @@ static func muat_progres():
 		selesai = cfg.get_value("global", "selesai", {})
 		koin_diambil = cfg.get_value("global", "koin_diambil", {})
 		soal_tersimpan = cfg.get_value("global", "soal", {})
+		area_terkunci = clampi(int(cfg.get_value("global", "area_terkunci", 0)), 0, 4)
 		xp = cfg.get_value("global", "xp", 0)
 		koin = cfg.get_value("global", "koin", 0)
 		bintang = cfg.get_value("global", "bintang", 0)
@@ -75,6 +79,7 @@ static func simpan_progres():
 	cfg.set_value("global", "selesai", selesai)
 	cfg.set_value("global", "koin_diambil", koin_diambil)
 	cfg.set_value("global", "soal", soal_tersimpan)
+	cfg.set_value("global", "area_terkunci", area_terkunci)
 	cfg.set_value("global", "xp", xp)
 	cfg.set_value("global", "koin", koin)
 	cfg.set_value("global", "bintang", bintang)
@@ -86,6 +91,9 @@ var misi_a := 0
 var misi_n := 0
 var koin_dunia: Array = []
 var portal := {}
+var portal_ditolak := -1
+var peta_control: Control
+var panah_quest: Node3D
 var t := 0.0
 var spanduk: Label
 var suara: AudioStreamPlayer
@@ -168,7 +176,7 @@ func gedung(p: Vector3, tinggi: float, warna: Color):
 				balok(p + Vector3(z, y, x), Vector3(0.1, 1.5, 1.1), Color("cfeeff"))
 
 func gerbang(p: Vector3, tujuan: int, teks: String, putar := 0.0):
-	if tujuan == 0 and lokasi > 0 and not selesai.has(lokasi):
+	if tujuan == 0 and lokasi > 0 and not boleh_keluar():
 		return
 	var warna: Color = AREA[tujuan][2]
 	var g = Node3D.new()
@@ -221,18 +229,24 @@ func bangun_dunia():
 		if lokasi == 1:
 			buat_sekolah(Vector3(0, 0, -22))
 			load(PULAU_ILMU).new(self).bangun()
+			var perpustakaan = load("res://misi4/pintu_masuk.gd").new()
+			perpustakaan.name = "PintuPerpustakaan"
+			add_child(perpustakaan)
 		else:
 			for x in [-12, 0, 12]:
 				gedung(Vector3(x, 0, -20), 6, tema)
 		papan(AREA[lokasi][0], Vector3(0, 13 if lokasi > 1 else 19, -18), tema)
-		var n = karakter(tema)
+		var n = Node3D.new()
+		var model_guru = load("res://aset/karakter/Guru_3D.glb").instantiate()
+		model_guru.scale = Vector3.ONE * 1.18
+		n.add_child(model_guru)
 		n.position = Vector3(3, 0, -3)
 		n.rotation.y = PI
 		if lokasi == 1:
 			n.scale = Vector3.ONE * 1.5
 		add_child(n)
 		npc[lokasi] = n.position
-		papan("Kak Guru (misi)", n.position + Vector3(0, 4.4 if lokasi == 1 else 3.0, 0), Color.WHITE, 48)
+		papan("Kak Guru (misi)", n.position + Vector3(0, 3.8 if lokasi == 1 else 2.7, 0), Color.WHITE, 48)
 		gerbang(Vector3(0, 0, 28), 0, "Kembali ke Lobby")
 	for i in 12:
 		var id = "%d-%d" % [lokasi, i]
@@ -321,11 +335,13 @@ func buat_pemain():
 	pivot = Node3D.new()
 	add_child(pivot)
 	var lengan = SpringArm3D.new()
-	lengan.spring_length = 12
+	lengan.spring_length = jarak_kamera
 	lengan.rotation_degrees.x = -22
 	lengan.add_excluded_object(pemain.get_rid())
 	pivot.add_child(lengan)
 	lengan.add_child(Camera3D.new())
+	if lokasi != 0:
+		buat_panah_quest()
 
 func tulisan(induk: Node, teks: String, ukuran: int) -> Label:
 	var l = Label.new()
@@ -350,20 +366,30 @@ func buat_ui():
 	ui = CanvasLayer.new()
 	add_child(ui)
 	info = tulisan(ui, "", 24)
-	info.position = Vector2(16, 12)
+	info.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	info.offset_left = -420
+	info.offset_right = 420
+	info.offset_top = 12
+	info.offset_bottom = 48
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var baris = HBoxContainer.new()
-	baris.position = Vector2(16, 52)
+	baris.position = Vector2(16, 12)
 	ui.add_child(baris)
-	if lokasi > 0:
-		var kembali = tombol(baris, "Kembali ke Lobby", pindah.bind(0))
-		kembali.visible = selesai.has(lokasi)
-	else:
-		tombol(baris, "Menu Utama", get_tree().change_scene_to_file.bind("res://scenes/menu.tscn"))
+	var jeda = load("res://scripts/inti/jeda.gd").new()
+	jeda.dunia = self
+	add_child(jeda)
+	tombol(baris, "☰  Menu", jeda.buka)
+	var aksi = HBoxContainer.new()
+	aksi.position = Vector2(16, 282 if lokasi in [2, 4] else 58)
+	ui.add_child(aksi)
+	if lokasi != 0:
+		tombol(aksi, "Quest", buka_daftar_quest)
 	var layar = get_viewport().get_visible_rect().size
 	var gambar = Image.create(90, 90, false, Image.FORMAT_RGBA8)
 	gambar.fill(Color(0.11, 0.17, 0.27, 0.5))
 	for d in [["kiri", "<", 20, 110], ["kanan", ">", 220, 110], ["maju", "^", 120, 210], ["mundur", "v", 120, 110],
-			["putar_kiri", "Q", -220, 110], ["putar_kanan", "E", -110, 110]]:
+			["putar_kiri", "↶", -220, 110], ["putar_kanan", "↷", -110, 110],
+			["kamera_atas", "↑", -110, 320], ["kamera_bawah", "↓", -110, 220]]:
 		var t = TouchScreenButton.new()
 		t.texture_normal = ImageTexture.create_from_image(gambar)
 		t.visibility_mode = TouchScreenButton.VISIBILITY_TOUCHSCREEN_ONLY
@@ -388,6 +414,7 @@ func buat_ui():
 		kot.set_content_margin_all(8)
 		gaya.set_stylebox(st[0], "Button", kot)
 	baris.theme = gaya
+	aksi.theme = gaya
 	var bawah = VBoxContainer.new()
 	bawah.theme = gaya
 	ui.add_child(bawah)
@@ -395,7 +422,10 @@ func buat_ui():
 	bawah.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	bawah.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	petunjuk = tulisan(bawah, "", 24)
-	tombol_bicara = tombol(bawah, "Mulai misi (F)", buka_misi)
+	tombol_bicara = tombol(ui, "E   Tekan E untuk interaksi", buka_misi)
+	tombol_bicara.theme = gaya
+	tombol_bicara.add_theme_font_size_override("font_size", 16)
+	tombol_bicara.visible = false
 	var tengah = CenterContainer.new()
 	tengah.set_anchors_preset(Control.PRESET_FULL_RECT)
 	tengah.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -448,18 +478,168 @@ func awalan_pulau():
 		if node.get_script() == preload("res://scripts/knowledge/intro.gd"):
 			node.adegan = [
 				["Investakidz World", "Kamu adalah Raka. Jelajahi pulau, bantu warga, dan kumpulkan hadiah.",Vector3(55,35,65),Vector3(30,20,34),Vector3(0,5,-20)],
-				["Misi pertamamu", "Gunakan WASD untuk berjalan. Dekati Kak Guru dan tekan F untuk memulai.",Vector3(9,8,22),Vector3(0,4,17),Vector3(0,1,8)]
+				["Misi pertamamu", "Gunakan WASD untuk berjalan. Dekati Kak Guru dan tekan E untuk memulai.",Vector3(9,8,22),Vector3(0,4,17),Vector3(0,1,8)]
 			] + node.adegan
 			break
 
 func layar_penuh():
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
+func boleh_keluar() -> bool:
+	if lokasi == 0:
+		return true
+	if not selesai.has(lokasi):
+		return false
+	if lokasi == 1:
+		return bool(load("res://misi4/progres.gd").baca(jenjang).get("selesai", false))
+	return true
+
+func keluar_ke_menu():
+	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+
+func daftar_quest() -> Array:
+	if lokasi == 0 or not SOAL.has(lokasi):
+		return []
+	var status = "Selesai" if selesai.has(lokasi) else "Sedang berjalan" if not balok_jawab.is_empty() or soal_tersimpan.has(lokasi) else "Belum dimulai"
+	var langkah_quest = ["Temui Kak Guru dan mulai misi."]
+	for i in SOAL[lokasi][jenjang].size():
+		langkah_quest.append("Soal %d: %s" % [i + 1, SOAL[lokasi][jenjang][i][0]])
+	var sekarang = 4 if selesai.has(lokasi) else misi_n + 1 if not balok_jawab.is_empty() else int(soal_tersimpan.get(lokasi, -1)) + 1 if soal_tersimpan.has(lokasi) else 0
+	var hasil = [{"judul": "Misi Kak Guru", "status": status, "langkah": langkah_quest, "sekarang": sekarang}]
+	if lokasi == 1:
+		var d: Dictionary = load("res://misi4/progres.gd").baca(jenjang)
+		var tahap = 6 if d.selesai else 5 if d.buku else 4 if d.halaman.size() == 5 else 2 if d.mulai else 0
+		var status_buku = "Selesai" if d.selesai else "Sedang berjalan" if d.mulai else "Belum dimulai"
+		hasil.append({"judul": "Misi 4: The Lost Library", "status": status_buku, "langkah": ["Masuk ke Perpustakaan Kuno.", "Temui Professor Lumo.", "Selesaikan teka-teki perpustakaan.", "Kumpulkan lima halaman buku.", "Pulihkan buku di meja restorasi.", "Kembali ke Professor Lumo."], "sekarang": tahap})
+	return hasil
+
+func buka_daftar_quest():
+	if terkunci:
+		return
+	buka_panel("Daftar Quest")
+	var daftar = daftar_quest()
+	if daftar.is_empty():
+		tulisan(panel, "Belum ada quest di area ini.", 20)
+	for q in daftar:
+		tombol(panel, "%s  •  %s" % [q.judul, q.status], buka_detail_quest.bind(q))
+	tombol(panel, "Tutup", tutup_panel)
+
+func buka_detail_quest(q: Dictionary):
+	buka_panel(q.judul + "  •  " + q.status)
+	var scroll = ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(600, 330)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(scroll)
+	var daftar = VBoxContainer.new()
+	daftar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	daftar.add_theme_constant_override("separation", 10)
+	scroll.add_child(daftar)
+	for i in q.langkah.size():
+		var tanda = "✓" if i < q.sekarang else "➤" if i == q.sekarang and q.status != "Belum dimulai" else "○"
+		var l = tulisan(daftar, "%s  %d. %s" % [tanda, i + 1, q.langkah[i]], 20)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 560
+	tombol(panel, "Kembali", func():
+		tutup_panel()
+		buka_daftar_quest())
+	tombol(panel, "Tutup", tutup_panel)
+
+func konfirmasi_portal(i: int):
+	if terkunci:
+		return
+	terkunci = true
+	var dialog = load("res://scripts/inti/portal_dialog.gd").new()
+	dialog.name = "PortalDialog"
+	dialog.dunia = self
+	dialog.tujuan = i
+	add_child(dialog)
+
+func buat_panah_quest():
+	panah_quest = Node3D.new()
+	panah_quest.name = "PanahQuest"
+	add_child(panah_quest)
+	var bahan = StandardMaterial3D.new()
+	bahan.albedo_color = Color("ffcf33")
+	bahan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bahan.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var bentuk = PackedVector3Array([
+		Vector3(-0.22, 0, 0.4), Vector3(0.22, 0, 0.4), Vector3(0.22, 0, -0.05),
+		Vector3(-0.22, 0, 0.4), Vector3(0.22, 0, -0.05), Vector3(-0.22, 0, -0.05),
+		Vector3(-0.48, 0, -0.05), Vector3(0.48, 0, -0.05), Vector3(0, 0, -0.75)])
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = bentuk
+	var mesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, bahan)
+	var visual = MeshInstance3D.new()
+	visual.mesh = mesh
+	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	panah_quest.add_child(visual)
+	panah_quest.visible = false
+
+func tujuan_quest() -> Vector3:
+	if lokasi == 1 and selesai.has(1) and not boleh_keluar():
+		return Vector3(35, 0, -125.15)
+	if lokasi == 0 or not balok_jawab.is_empty() or selesai.has(lokasi):
+		return Vector3.INF
+	return npc.get(lokasi, Vector3.INF)
+
+func posisi_interaksi() -> Vector3:
+	return npc.get(area_npc(), Vector3.INF)
+
+func teks_interaksi() -> String:
+	return "Sentuh untuk interaksi" if DisplayServer.is_touchscreen_available() else "E   Tekan E untuk interaksi"
+
+func pakai_mouse_kiri_untuk_aksi() -> bool:
+	return false
+
+func perbarui_interaksi(dekat: bool):
+	if not dekat:
+		tombol_bicara.hide()
+		return
+	var titik = posisi_interaksi()
+	var kamera = get_viewport().get_camera_3d()
+	if not titik.is_finite() or not kamera:
+		tombol_bicara.hide()
+		return
+	titik += Vector3.UP * (2.5 if lokasi == 1 else 1.8)
+	if kamera.is_position_behind(titik):
+		tombol_bicara.hide()
+		return
+	tombol_bicara.text = teks_interaksi()
+	tombol_bicara.reset_size()
+	var ukuran = tombol_bicara.get_combined_minimum_size()
+	var batas = get_viewport().get_visible_rect().size
+	tombol_bicara.position = (kamera.unproject_position(titik) + Vector2(22, -ukuran.y / 2)).clamp(Vector2(4, 4), (batas - ukuran - Vector2(4, 4)).max(Vector2(4, 4)))
+	tombol_bicara.visible = true
+
+func perbarui_panah():
+	if not is_instance_valid(panah_quest):
+		return
+	var target = tujuan_quest()
+	if terkunci or not target.is_finite():
+		panah_quest.visible = false
+		return
+	var arah = target - pemain.global_position
+	arah.y = 0
+	panah_quest.visible = arah.length() > 2.5
+	if panah_quest.visible:
+		panah_quest.global_position = pemain.global_position + Vector3.UP * (4.2 if lokasi == 1 else 2.9)
+		panah_quest.rotation.y = atan2(-arah.x, -arah.z)
+
 func pindah(i: int):
-	if i == 0 and lokasi > 0 and not selesai.has(lokasi):
+	if i == 0 and lokasi > 0 and not boleh_keluar():
 		return
 	if terkunci:
 		return
+	if lokasi == 0 and i > 0:
+		area_terkunci = i
+		simpan_progres()
+	elif lokasi > 0 and i == 0:
+		area_terkunci = 0
+		simpan_progres()
 	terkunci = true
 	var lapis = CanvasLayer.new()
 	lapis.layer = 10
@@ -552,9 +732,12 @@ func jawab(a: int, n: int, p: String):
 	simpan_progres()
 	if not portal.has(0):
 		gerbang(Vector3(0, 0, 28), 0, "Kembali ke Lobby")
+	if lokasi == 1 and not boleh_keluar():
+		hadiah += "\nSelesaikan juga The Lost Library untuk membuka portal pulang."
 	for tombol_ui in ui.find_children("*", "Button", true, false):
 		if tombol_ui.text == "Kembali ke Lobby": tombol_ui.show()
-	var tamat = "\nHebat, semua area sudah selesai!" if selesai.size() == 4 else ""
+	var perpustakaan_selesai = bool(load("res://misi4/progres.gd").baca(jenjang).get("selesai", false))
+	var tamat = "\nHebat, semua area sudah selesai!" if selesai.size() == 4 and perpustakaan_selesai else ""
 	buka_panel("MISI SELESAI! ★★★\n" + hadiah + tamat)
 	tombol(panel, "Lanjut jalan-jalan", tutup_panel)
 
@@ -592,11 +775,17 @@ func confetti(pos: Vector3):
 		get_tree().create_timer(2.5).timeout.connect(p.queue_free)
 
 func _unhandled_input(e):
-	# geser mouse (tahan klik) atau layar untuk memutar kamera ke segala arah
-	if e is InputEventMouseMotion and e.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT) and not terkunci:
+	if e is InputEventMouseButton and e.pressed and not terkunci:
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			var arah_zoom := -1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0
+			jarak_kamera = clampf(jarak_kamera + arah_zoom * 1.5, 5.0, 22.0)
+			var lengan: SpringArm3D = pivot.get_child(0)
+			lengan.spring_length = jarak_kamera
+	# Klik kanan ditahan untuk menggerakkan kamera bebas.
+	if e is InputEventMouseMotion and not terkunci and (e.button_mask & MOUSE_BUTTON_MASK_RIGHT):
 		pivot.rotation.y -= e.relative.x * 0.005
 		miringkan(-e.relative.y * 0.005)
-	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F:
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_E and not duduk:
 		buka_misi()
 	if e is InputEventKey and e.pressed and e.physical_keycode == KEY_F11:
 		if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
@@ -612,17 +801,18 @@ func gerak_medan(arah: Vector3, _delta: float) -> Vector3:
 
 func _physics_process(delta):
 	pivot.position = pemain.position + Vector3(0, 2.4 if lokasi == 1 else 1.5, 0)
-	if not terkunci:   # tombol R = lihat atas, V = lihat bawah
-		miringkan((float(Input.is_physical_key_pressed(KEY_R)) - float(Input.is_physical_key_pressed(KEY_V))) * 1.5 * delta)
+	perbarui_panah()
+	if not terkunci:
+		miringkan((tekan(KEY_UP, KEY_UP, "kamera_atas") - tekan(KEY_DOWN, KEY_DOWN, "kamera_bawah")) * 1.5 * delta)
 	info.text = "%s    XP %d    Koin %d    Bintang %d    Misi %d/4" % [JENJANG[jenjang], xp, koin, bintang, selesai.size()]
 	var dekat = area_npc() > 0 and not terkunci and balok_jawab.is_empty()
-	tombol_bicara.visible = dekat
-	petunjuk.text = "" if terkunci or dekat else "WASD gerak, Spasi lompat, geser mouse kamera. Masuk portal atau cari Kak Guru"
+	perbarui_interaksi(dekat)
+	petunjuk.text = "" if terkunci or dekat else "WASD gerak, Spasi lompat, panah / klik kanan untuk kamera, scroll untuk zoom"
 	var arah = Vector3.ZERO
 	if not terkunci:
-		pivot.rotation.y += (tekan(KEY_Q, KEY_Q, "putar_kiri") - tekan(KEY_E, KEY_E, "putar_kanan")) * 2 * delta
-		var input = Vector2(tekan(KEY_D, KEY_RIGHT, "kanan") - tekan(KEY_A, KEY_LEFT, "kiri"),
-			tekan(KEY_S, KEY_DOWN, "mundur") - tekan(KEY_W, KEY_UP, "maju")).normalized()
+		pivot.rotation.y += (tekan(KEY_LEFT, KEY_LEFT, "putar_kiri") - tekan(KEY_RIGHT, KEY_RIGHT, "putar_kanan")) * 2 * delta
+		var input = Vector2(tekan(KEY_D, KEY_D, "kanan") - tekan(KEY_A, KEY_A, "kiri"),
+			tekan(KEY_S, KEY_S, "mundur") - tekan(KEY_W, KEY_W, "maju")).normalized()
 		arah = Vector3(input.x, 0, input.y).rotated(Vector3.UP, pivot.rotation.y)
 	var gerak = gerak_medan(arah, delta)
 	pemain.floor_constant_speed = not badan.di_air
@@ -653,9 +843,12 @@ func _physics_process(delta):
 			jawab(misi_a, misi_n, x[1])
 			break
 	if not terkunci:
+		if portal_ditolak >= 0 and (not portal.has(portal_ditolak) or pemain.position.distance_to(portal[portal_ditolak]) > 3.0):
+			portal_ditolak = -1
 		for i in portal:
-			if pemain.position.distance_to(portal[i]) < 2:
-				pindah(i)
+			if i != portal_ditolak and pemain.position.distance_to(portal[i]) < 2:
+				konfirmasi_portal(i)
+				break
 	if arah and not duduk:
 		badan.rotation.y = lerp_angle(badan.rotation.y, atan2(-arah.x, -arah.z), 12 * delta)
 

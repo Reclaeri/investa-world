@@ -1,7 +1,7 @@
 extends "res://scripts/inti/main.gd"
 # Kindness Village: Misi 7 Village Helper, 8 Teamwork Rescue, 9 Friendship Festival.
 # Tiap langkah: [instruksi, jenis, [[nama, posisi, tujuan]], warna]
-# jenis: ambil = tekan F, kerja = tahan F, bawa = angkat lalu antar, ritme = ketuk irama
+# jenis: ambil = tekan E, kerja = tahan E, bawa = angkat lalu antar, ritme = ketuk irama
 
 const BALAI = "res://aset/kindness/balai.glb"
 const JEMBATAN = "res://aset/kindness/jembatan.glb"
@@ -190,6 +190,10 @@ const Lumbung = preload("res://scripts/kindness/lumbung.gd")
 var lumbung := []
 var pintu_dekat
 var dekat: Dictionary = {}
+var tombol_sapu: Button
+var sasaran_sapu: Node3D
+var klik_sapu := 0.0
+var waktu_sapuan := 0.0
 var proses := 0.0
 const PINTU = Vector3(0, 0, 30)
 var tombol_lobi: Button
@@ -222,6 +226,16 @@ func _ready():
 		misi_ke = clampi(cfg.get_value("misi", "selesai", 0), 0, 3)
 	if misi_ke >= 3: selesai[2] = true
 	super._ready()
+	tombol_sapu = tombol(ui, "Sapu", func(): pass)
+	tombol_sapu.name = "TombolSapu"
+	tombol_sapu.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	tombol_sapu.offset_left = -270
+	tombol_sapu.offset_right = -150
+	tombol_sapu.offset_top = -225
+	tombol_sapu.offset_bottom = -165
+	tombol_sapu.add_theme_font_size_override("font_size", 22)
+	tombol_sapu.button_down.connect(catat_sapuan)
+	tombol_sapu.hide()
 	var kursi_desa = Duduk.new()
 	kursi_desa.name = "DudukDesa"
 	kursi_desa.boleh_duduk = func(): return bawa.is_empty() and area_npc() == 0
@@ -243,6 +257,7 @@ func _ready():
 	ui.add_child(lapis)
 	lapis.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
 	lapis.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	lapis.hide() # Detail misi ditampilkan melalui tombol Quest.
 	var isi = VBoxContainer.new()
 	lapis.add_child(isi)
 	kartu = Label.new()
@@ -304,11 +319,12 @@ func _ready():
 	# Potong semua gambar peta di batas panel, termasuk sungai di utara.
 	var bingkai = Control.new()
 	bingkai.name = "BingkaiPeta"
-	bingkai.position = Vector2(16,104)
+	bingkai.position = Vector2(16,58)
 	bingkai.size = Vector2(230,176)
 	bingkai.clip_contents = true
 	bingkai.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(bingkai)
+	peta_control = bingkai
 	var peta = preload("res://scripts/kindness/peta_mini.gd").new()
 	peta.w = self
 	peta.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -373,6 +389,72 @@ func dasar_sungai():
 	dasar.add_child(bentuk)
 	add_child(dasar)
 
+func daftar_quest() -> Array:
+	var hasil = []
+	for i in NAMA.size():
+		var tahap_misi = susun(i)
+		var urutan = ["Temui Pak Lurah untuk memulai misi."]
+		for langkah_misi in tahap_misi:
+			urutan.append(langkah_misi[0])
+		var status = "Selesai" if i < misi_ke else "Sedang berjalan" if i == misi_ke and aktif else "Belum dimulai"
+		var sekarang = urutan.size() if i < misi_ke else ke + 1 if i == misi_ke and aktif else 0
+		hasil.append({"judul": "Misi %d: %s" % [i + 7, NAMA[i]], "status": status, "langkah": urutan, "sekarang": sekarang})
+	return hasil
+
+func tujuan_quest() -> Vector3:
+	if aktif and not benda.is_empty():
+		var terdekat = Vector3.INF
+		var jarak = INF
+		for item in benda:
+			var posisi: Vector3 = item.tujuan.position if bawa.has(item) and item.tujuan else item.node.position
+			var d = pemain.position.distance_squared_to(posisi)
+			if d < jarak:
+				jarak = d
+				terdekat = posisi
+		return terdekat
+	if misi_ke < 3 and is_instance_valid(lurah):
+		return lurah.position
+	return PINTU if portal.has(0) else Vector3.INF
+
+func posisi_interaksi() -> Vector3:
+	if not dekat.is_empty():
+		if sedang_memegang_sapu() and dekat.nama.begins_with("Sampah"):
+			return Vector3.INF
+		if bawa.has(dekat) and dekat.tujuan:
+			return dekat.tujuan.global_position
+		return dekat.node.global_position
+	if is_instance_valid(pintu_dekat):
+		return pintu_dekat.global_position
+	return lurah.global_position if is_instance_valid(lurah) and misi_ke < 3 else Vector3.INF
+
+func teks_interaksi() -> String:
+	if DisplayServer.is_touchscreen_available():
+		return "Sentuh untuk interaksi"
+	if not dekat.is_empty() and aktif and ke < langkah.size() and langkah[ke][1] == "kerja":
+		return "E   Tahan E untuk berinteraksi"
+	return "E   Tekan E untuk interaksi"
+
+func sedang_memegang_sapu() -> bool:
+	return not terkunci and not duduk and not badan.di_air and aktif and misi_ke == 0 and ke == 1
+
+func sampah_dekat() -> bool:
+	return sedang_memegang_sapu() and not dekat.is_empty() and dekat.nama.begins_with("Sampah")
+
+func pakai_mouse_kiri_untuk_aksi() -> bool:
+	return sedang_memegang_sapu()
+
+func catat_sapuan():
+	if not sedang_memegang_sapu():
+		return
+	waktu_sapuan = 0.25
+	if sampah_dekat():
+		klik_sapu += 0.12
+
+func _unhandled_input(e):
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed and pakai_mouse_kiri_untuk_aksi():
+		catat_sapuan()
+	super._unhandled_input(e)
+
 func bangun_dunia():
 	var tanah = ShaderMaterial.new()
 	tanah.shader = Shader.new()
@@ -410,6 +492,17 @@ func bangun_dunia():
 			bahan.set_shader_parameter("tekstur", mi.mesh.surface_get_material(0).albedo_texture)
 			mi.material_override = bahan
 	jembatan = Jembatan.new(self, sungai)
+	var tukang = load("res://aset/karakter/Tukang_Bangunan_3D.glb").instantiate()
+	tukang.name = "TukangBangunan"
+	tukang.position = Vector3(19, 0, 13)
+	tukang.rotation.y = PI
+	tukang.scale = Vector3.ONE * 1.2
+	add_child(tukang)
+	var petani = load("res://aset/karakter/Petani_3D.glb").instantiate()
+	petani.name = "BuTani"
+	petani.position = Vector3(172, 0, 34)
+	petani.scale = Vector3.ONE * 1.2
+	add_child(petani)
 	add_child(pendopo)
 	pendopo.bangun(self)
 	gapura_bunga()
@@ -434,6 +527,7 @@ func bangun_dunia():
 	lurah.position = POS_LURAH[misi_ke]
 	lurah.rotation.y = PI
 	add_child(lurah)
+	preload("res://scripts/inti/model_warga.gd").pasang_aset(lurah, "res://aset/karakter/Pak_Lurah_3D.glb", 1.19)
 	var nama_lurah = Label3D.new()
 	nama_lurah.text = "Pak Lurah"
 	nama_lurah.font_size = 48
@@ -781,15 +875,15 @@ func susun(m: int) -> Array:
 	if m == 0:
 		return [
 			["Ambil sapu di sisi kanan Panggung Festival", "ambil", daftar("Sapu", [pendopo.position + Vector3(6.45,0.02,7.1)]), Color("d8a14a")],
-			["Tahan F untuk menyapu lantai Panggung Festival", "kerja", daftar("Sampah", pendopo.titik_sapu().slice(0,n)), Color("8a7a4a")],
+			["Klik kiri untuk menyapu lantai Panggung Festival (tombol Sapu di layar sentuh)", "kerja", daftar("Sampah", pendopo.titik_sapu().slice(0,n)), Color("8a7a4a")],
 			["Buka Lumbung Sawah, ambil pupuk dan gembor", "ambil", [["Pupuk", Lumbung.lokasi(0,-2.8,-1), null],["Gembor",Lumbung.lokasi(0,2.8,-1),null]], Color("4dc3ff")],
-			["Bawa pupuk ke tiap petak sayur dan tekan F di dekat tanah", "takar", daftar("Pupuk tanah", lokasi_sayur), Color("4dc3ff")],
-			["Tahan F untuk menyiram sayur sampai siap panen", "kerja", daftar("Tanaman", lokasi_sayur), Color("4fae4a")],
+			["Bawa pupuk ke tiap petak sayur dan tekan E di dekat tanah", "takar", daftar("Pupuk tanah", lokasi_sayur), Color("4dc3ff")],
+			["Tahan E untuk menyiram sayur sampai siap panen", "kerja", daftar("Tanaman", lokasi_sayur), Color("4fae4a")],
 			["Masuk Lumbung Ternak dan pilah pakan di meja", "pilah", daftar("Meja pakan", [Lumbung.lokasi(2,0,-2)]), Color("ffc261")],
 			["Ambil tiga karung di lumbung dan antar ke palung masing-masing", "bawa", [["Pakan Sapi", Lumbung.lokasi(2,-3,-1), pos_palung("Sapi")],
 				["Pakan Kambing", Lumbung.lokasi(2,0,-1), pos_palung("Kambing")], ["Pakan Ayam", Lumbung.lokasi(2,3,-1), pos_palung("Ayam")]], Color("e3c15a")],
 			["Peternakan: ambil palu di lumbung", "ambil", daftar("Palu", [Lumbung.lokasi(2,2.5,-2)]), Color("9aa0a8")],
-			["Peternakan: tahan F, perbaiki pagar depan 3 kandang", "kerja", [["Pagar Sapi", pos_depan("Sapi"), null],
+			["Peternakan: tahan E, perbaiki pagar depan 3 kandang", "kerja", [["Pagar Sapi", pos_depan("Sapi"), null],
 				["Pagar Kambing", pos_depan("Kambing"), null], ["Pagar Ayam", pos_depan("Ayam"), null]], Color("a8713f")],
 			["Ambil keranjang di Lumbung Kebun", "ambil", daftar("Keranjang", [Lumbung.lokasi(1,0,-1)]), Color("cf8b43")],
 			["Ke pohon jeruk dan tangkap buah yang jatuh", "panen", daftar("Panen jeruk", [v.call(67,147)]), Color("ffa03f")],
@@ -811,7 +905,7 @@ func susun(m: int) -> Array:
 			["Ambil 4 papan di Lumbung Ternak dan antar ke jembatan", "bawa", daftar("Papan", papan_lumbung, v.call(21, 9)), Color("b7793f")],
 			["Ambil tali di puncak Bukit Pandang dan antar ke jembatan", "bawa", daftar("Tali", tali_bukit, v.call(26, 9)), Color("e3c58a")]]
 		for i in 4:
-			s.append(["Pemasang: tahan F, pasang papan %d dari 4" % (i + 1), "kerja", daftar("Pasang di sini", [pasang[i]]), Color("ffd23f")])
+			s.append(["Pemasang: tahan E, pasang papan %d dari 4" % (i + 1), "kerja", daftar("Pasang di sini", [pasang[i]]), Color("ffd23f")])
 		s.append(["Kencangkan tali di ujung jembatan", "kerja", daftar("Simpul", [v.call(21, -6.5), v.call(26, -6.5)]), Color("e3c58a")])
 		s.append(["Uji jembatan: jemput Nenek di seberang", "bawa", daftar("Nenek", [v.call(Jembatan.X, -9)], v.call(Jembatan.X, 9)), Color("9a6ae0")])
 		return s
@@ -825,7 +919,7 @@ func susun(m: int) -> Array:
 		bahan.append([pendopo.NAMA[i], titik[i], null])
 	return [
 		["Kumpulkan hiasan di Lumbung Sawah dan Lumbung Kebun", "ambil", bahan, Color("ff5d73")],
-		["Ke panggung festival, tekan F untuk menghias", "hias", daftar("Hias panggung", [v.call(-20, 16)]), Color("ffe066")],
+		["Ke panggung festival, tekan E untuk menghias", "hias", daftar("Hias panggung", [v.call(-20, 16)]), Color("ffe066")],
 		["Stan makanan: ambil beras di Lumbung Sawah, telur di kandang ayam dan susu di kandang sapi", "bawa", [
 			["Beras", Lumbung.lokasi(0,1,-1), v.call(-26, 19)],
 			["Telur", pos_ambil("Ayam"), v.call(-24, 19)],
@@ -865,6 +959,10 @@ func buat_langkah():
 		elif d[0].begins_with("Warga") or d[0] == "Nenek":
 			var orang = karakter(s[3])
 			node.add_child(orang)
+			if d[0] == "Nenek":
+				preload("res://scripts/inti/model_warga.gd").pasang_aset(orang, "res://aset/karakter/Nenek_3D.glb", 1.4, false, true)
+			else:
+				preload("res://scripts/inti/model_warga.gd").pasang(orang, benda.size(), 1.2, false, true)
 			if d[0] != "Nenek":
 				pejalan.append({"node": orang, "pusat": Vector3.ZERO, "r": 2.5, "fase": randf() * TAU, "laju": 0.5})
 		elif ASET.has(jenis_aset):
@@ -1050,6 +1148,10 @@ func hadap(pos: Vector3):
 func angkat_barang(b: Dictionary):
 	terkunci = true
 	hadap(b.node.position)
+	if b.nama == "Nenek":
+		var model_nenek = b.node.find_child("ModelNPC", true, false)
+		if model_nenek:
+			preload("res://scripts/inti/model_warga.gd").atur_animasi(model_nenek, true)
 	b.asal = b.node.position
 	b.naik = 0.0
 	bawa.append(b)
@@ -1393,11 +1495,28 @@ func _physics_process(delta):
 					break
 	posisi_tumpukan()
 	var kerja = not dekat.is_empty() and langkah[ke][1] == "kerja" and not terkunci
-	if kerja and (Input.is_physical_key_pressed(KEY_F) or tombol_bicara.button_pressed):
+	var dekat_sapu = sampah_dekat()
+	if dekat_sapu:
+		if sasaran_sapu != dekat.node:
+			sasaran_sapu = dekat.node
+			proses = 0.0
+	else:
+		sasaran_sapu = null
+		klik_sapu = 0.0
+	var sapu_dipegang = sedang_memegang_sapu()
+	tombol_sapu.visible = sapu_dipegang and DisplayServer.is_touchscreen_available()
+	perbarui_interaksi(area_npc() > 0 and not terkunci and not duduk)
+	var klik_dunia = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and get_viewport().gui_get_hovered_control() == null
+	var sapu_ditekan = sapu_dipegang and (klik_dunia or tombol_sapu.button_pressed)
+	waktu_sapuan = maxf(0.0, waktu_sapuan - delta)
+	var aksi_kerja = (sapu_ditekan or klik_sapu > 0.0) if dekat_sapu else (Input.is_physical_key_pressed(KEY_E) or tombol_bicara.button_pressed)
+	if kerja and aksi_kerja:
 		proses += delta
 		var sampah = dekat.node.get_node_or_null("Tumpukan")
 		if sampah:   # disapu sedikit demi sedikit (2,5 detik)
 			proses -= delta * 0.6
+			proses += klik_sapu
+			klik_sapu = 0.0
 			var rapat = 1.0 - 0.85 * clampf(proses, 0.0, 1.0)
 			sampah.scale = Vector3(rapat,1.0,rapat)
 			sampah.position.x = sin(badan.t*9.0)*0.13*rapat
@@ -1432,14 +1551,16 @@ func _physics_process(delta):
 			proses = 0.0
 			selesai_benda(dekat)
 	else:
-		proses = 0.0
-	var disapu: bool = badan.menyapu and kerja and (Input.is_physical_key_pressed(KEY_F) or tombol_bicara.button_pressed)
+		if not dekat_sapu:
+			proses = 0.0
+	var disapu: bool = sapu_dipegang and (sapu_ditekan or waktu_sapuan > 0.0)
 	badan.menyapu = disapu
 	if not disapu:
 		for x in benda:
 			if x.node.has_node("Tumpukan"):
 				x.node.get_node("Tumpukan").position = Vector3.ZERO
-				x.node.get_node("Tumpukan").scale = Vector3.ONE
+				var s = 1.0 - 0.85 * clampf(proses, 0.0, 1.0) if dekat_sapu and x.node == sasaran_sapu else 1.0
+				x.node.get_node("Tumpukan").scale = Vector3(s, 1.0, s)
 				x.node.get_node("Debu").emitting = false
 	# sapu dipegang sejak diambil sampai semua sampah bersih
 	badan.pegang = aktif and misi_ke == 0 and ke == 1
@@ -1453,7 +1574,7 @@ func _physics_process(delta):
 	else:
 		genggam.position = Vector3(0.3, 0.9, -0.55)
 		genggam.rotation = Vector3(0.35, 0, -0.1)
-	var disiram: bool = badan.menyiram and kerja and (Input.is_physical_key_pressed(KEY_F) or tombol_bicara.button_pressed)
+	var disiram: bool = badan.menyiram and kerja and aksi_kerja
 	badan.menyiram = disiram
 	air.emitting = disiram
 	if not disiram:
@@ -1471,7 +1592,7 @@ func _physics_process(delta):
 	var bawa_palu: bool = aktif and misi_ke == 0 and not benda.is_empty() and benda[0].nama.begins_with("Pagar")
 	var pasang: bool = aktif and misi_ke == 1 and langkah[ke][1] == "kerja" and not benda.is_empty() and benda[0].nama == "Pasang di sini"
 	bawa_palu = bawa_palu or pasang
-	var memukul: bool = bawa_palu and kerja and (Input.is_physical_key_pressed(KEY_F) or tombol_bicara.button_pressed)
+	var memukul: bool = bawa_palu and kerja and aksi_kerja
 	var f := fposmod(pukulan, 1.0)
 	var naik := smoothstep(0.0, 0.7, f) if f < 0.7 else 1.0 - (f - 0.7) / 0.3
 	badan.pegang = badan.pegang or bawa_palu
@@ -1484,22 +1605,15 @@ func _physics_process(delta):
 		for x in benda:
 			if x.node.has_node("PagarKayu"):
 				Ternak.susun_pagar(x.node.get_node("PagarKayu"), 0.0)
-	var mengikat: bool = kerja and not dekat.is_empty() and dekat.nama.begins_with("Simpul") and (Input.is_physical_key_pressed(KEY_F) or tombol_bicara.button_pressed)
+	var mengikat: bool = kerja and not dekat.is_empty() and dekat.nama.begins_with("Simpul") and aksi_kerja
 	if mengikat:
 		badan.angkat = sin(badan.t * 10.0) * 0.45
 	badan.pegang = badan.pegang or mengikat or bawa.any(func(x): return x.nama != "Nenek")
-	tombol_bicara.text = "Bicara (F)" if dekat.is_empty() else (
-		"Tahan F" if kerja else ("Taruh di sini (F)" if bawa.has(dekat) else "Ambil / gunakan (F)"))
-	if pintu_dekat and dekat.is_empty():
-		var di_ambang = absf(pintu_dekat.to_local(pemain.position).z-4.5)<0.93
-		tombol_bicara.text = "Menjauh sedikit dari ambang" if di_ambang and pintu_dekat.terbuka else ("Tutup pintu (F)" if pintu_dekat.terbuka else "Buka pintu (F)")
-	elif aktif and not dekat.is_empty() and langkah[ke][1] in ["takar","pilah","panen"]:
-		tombol_bicara.text = "Pupuk tanah (F)" if langkah[ke][1]=="takar" else "Mulai kegiatan (F)"
 	bilah.visible = aktif
 	bilah.max_value = maxi(langkah.size(), 1)
 	bilah.value = ke + proses
 	info.text = "%s    XP %d    Koin %d    Bintang %d" % [JENJANG[jenjang], xp, koin, bintang]
-	petunjuk.text = "F atau Spasi untuk berdiri" if duduk else "" if terkunci or tombol_bicara.visible else "WASD gerak, ikuti tiang cahaya kuning, antar ke cahaya hijau"
+	petunjuk.text = "E atau Spasi untuk berdiri" if duduk else "" if terkunci or tombol_bicara.visible else ("Tekan Sapu untuk menyapu" if DisplayServer.is_touchscreen_available() else "Klik kiri untuk menyapu; arahkan ke area kotor") if sapu_dipegang else "WASD gerak, scroll untuk zoom, ikuti cahaya kuning dan hijau"
 	if aktif:
 		var jarak := INF
 		for x in benda:

@@ -77,15 +77,15 @@ func _process(delta):
 	var napas := sin(t * 2.5) * 0.012 * (1.0 - laju)
 	var regang := clampf(p.velocity.y * 0.012, -0.08, 0.12) if not lantai else -0.18 * pantul
 	var sy := 1.0 + napas + regang
-	model.scale = Vector3(2.0 - sy, sy, 2.0 - sy) * 1.05
-	model.position.y = 1.0 * sy + (absf(sin(fase)) * 0.12 * laju if lantai else 0.0)
+	model.scale = Vector3(2.0 - sy, sy, 2.0 - sy) * 1.12
+	model.position.y = 1.07 * sy + (absf(sin(fase)) * 0.12 * laju if lantai else 0.0)
 	model.rotation = Vector3(0.14 * laju, PI, sin(fase) * 0.05 * laju)
 	var sedang_duduk: bool = p.get_parent().duduk
 	bahan.set_shader_parameter("duduk", 1.0 if sedang_duduk else 0.0)
 	if sedang_duduk:
 		bahan.set_shader_parameter("udara", 0.0)
 		bahan.set_shader_parameter("kuat", 0.0)
-		model.scale = Vector3.ONE * 1.05
+		model.scale = Vector3.ONE * 1.12
 		model.position.y = 0.84 if p.get_parent().lokasi == 1 else 1.07
 		model.rotation = Vector3(0, PI, 0)
 	bahan.set_shader_parameter("pegang", 1.0 if pegang else 0.0)
