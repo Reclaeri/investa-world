@@ -5,24 +5,16 @@ const HIJAU=Color("147a70")
 const KREM=Color("fff5db")
 const EMAS=Color("ffca58")
 const BIRU=Color("c2e5ec")
-const JUDUL={2:"Konveyor daur ulang",3:"Mesin pemulihan",5:"Bengkel taman",10:"Tablet investigasi",11:"Jejak bukti",12:"Redaksi pulau",18:"Generator angin",19:"Jaringan pulau",20:"Pusat distribusi"}
+const JUDUL={2:"Konveyor daur ulang",3:"Mesin pemulihan",5:"Bengkel taman",11:"Jejak bukti",12:"Redaksi pulau",18:"Generator angin",19:"Jaringan pulau",20:"Pusat distribusi"}
 const BANTU={
 	2:"Seret benda bergerak ke bak yang sesuai. Benda yang lewat akan kembali.",
 	3:"Tarik tuas ke bawah. Putar roda searah jarum jam sampai mesin penuh.",
 	5:"Ketuk komponen untuk memutar tegak. Seret ke cetak biru yang cocok.",
-	10:"Baca pesan dan situs. Di galeri geser kaca ke cap tanggal. Simpan bukti.",
 	11:"Urutkan menurut tanggal, lalu ketuk kartu atas dari kiri ke kanan.",
 	12:"Seret fakta resmi ke kolomnya. Abaikan kabar palsu, lalu terbitkan.",
 	18:"Ketuk untuk memutar komponen tegak lalu seret ke rumah mesin.",
 	19:"Ketuk setiap kabel hingga jalur menyambung dari kiri ke kanan.",
 	20:"Atur tiap pasokan sama dengan kebutuhan. Gunakan cadangan saat malam."}
-const IKON_DESKTOP=[
-	preload("res://aset/nature/paket/Investakidz_Innovation_Nature_Island/Digital_Detective/Desktop_Icons/03_Messages.png"),
-	preload("res://aset/nature/paket/Investakidz_Innovation_Nature_Island/Digital_Detective/Desktop_Icons/02_Simulated_Browser.png"),
-	preload("res://aset/nature/paket/Investakidz_Innovation_Nature_Island/Digital_Detective/Desktop_Icons/04_Photo_Gallery.png"),
-	preload("res://aset/nature/paket/Investakidz_Innovation_Nature_Island/Digital_Detective/Desktop_Icons/05_Documents.png"),
-	preload("res://aset/nature/paket/Investakidz_Innovation_Nature_Island/Digital_Detective/Desktop_Icons/06_Notes.png")]
-const FOTO_DERMAGA=preload("res://aset/nature/paket/Investakidz_Innovation_Nature_Island/Digital_Detective/Evidence_Images/02_Old_Harbor_Photo.png")
 var w
 var k:int
 var level:int
@@ -42,12 +34,6 @@ var jumlah:=0
 var tahapan:=0
 var sudut:=0.0
 var roda:=0.0
-var tab:=0
-var jendela:=Vector2(250,155)
-var kaca:=Vector2(180,160)
-var bukti:=[]
-var temuan:=false
-var gulir:=0
 var jalur:=[]
 var lintasan:=[]
 var beban:=[0,0,0,0]
@@ -99,7 +85,6 @@ func mulai(d):
 	if k!=2:kartu.shuffle()
 	jumlah=daftar.size()
 	if k==12:jumlah=4
-	if k==10:jumlah=3+level
 	if k==20:perbarui_konsol()
 	if level==0:w.bunyi([660,830])
 
@@ -156,7 +141,6 @@ func _draw():
 			kotak(Rect2(145,501,710,24),BIRU)
 			kotak(Rect2(145,501,710*minf(1,roda/TAU),24),HIJAU)
 			teks("Kompos  •  Plastik daur ulang  •  Bahan bangku",500,566)
-		10:desktop()
 		19:
 			var n=benar()
 			teks("Turbin",245,sel(0).get_center().y+6,20)
@@ -253,38 +237,6 @@ func susun():
 	elif k in [5,18]:teks("Putar penunjuk ke atas sebelum memasang",500,544)
 	elif k==12:teks("Arsip resmi • Festival Hijau, 12 Mei, Taman Warga, Panitia",500,550,17)
 
-func desktop():
-	for i in 5:
-		var r=Rect2(52,170+i*73,165,56)
-		kotak(r,TINTA if tab==i else HIJAU)
-		draw_texture_rect(IKON_DESKTOP[i],Rect2(58,177+i*73,39,39),false)
-		teks(["Pesan","Browser","Galeri","Dokumen","Catatan"][i],151,205+i*73,17,Color.WHITE)
-	var x=jendela.x
-	var y=jendela.y
-	kotak(Rect2(jendela,Vector2(650,345)),BIRU)
-	kotak(Rect2(jendela,Vector2(650,43)),TINTA)
-	teks("Arsip lokal     •     geser bilah ini",x+325,y+29,18,KREM)
-	var baris=[
-		["5 Mei • Pengirim tidak dikenal","Festival di dermaga tanggal 9 Mei!","Pesan diteruskan tanpa tautan resmi."],
-		["Situs simulasi • Panitia Festival","2 Mei • Festival Hijau","12 Mei di Taman Warga"],
-		[],
-		["Folder / Surat panitia","2 Mei • Surat ditandatangani panitia","3 Mei • Poster asli di Taman Warga","5 Mei • Foto lama beredar","6 Mei • Saksi mengonfirmasi perubahan"],
-		["Tablet • Keterangan peneliti","Foto lama bukan lokasi festival.","Periksa cap di kanan bawah gambar."]][tab]
-	if tab==2:
-		draw_texture_rect(FOTO_DERMAGA,Rect2(x+48,y+62,552,164),false)
-		teks("DERMAGA",x+185,y+114,28,KREM)
-		draw_circle(jendela+Vector2(508,186),6,EMAS)
-		draw_circle(jendela+kaca,55,Color("fffbdece"))
-		draw_arc(jendela+kaca,55,0,TAU,48,TINTA,6)
-		if kaca.distance_to(Vector2(508,186))<53:teks("2023",x+kaca.x,y+kaca.y+9,29)
-		else:
-			for j in 3:kotak(Rect2(x+kaca.x-39+j*26,y+kaca.y-9,24,18),Color("975933"),2)
-	else:
-		for i in 3:teks(baris[i+gulir],x+325,y+94+i*49,20)
-		if tab==3:teks("Gulir atau ketuk untuk halaman berikutnya",x+325,y+240,16)
-	pil(Rect2(x+175,y+265,300,53),"Tersimpan" if tab in bukti else "Simpan bukti")
-	teks("Periksa "+", ".join(["Pesan","Browser","Galeri","Dokumen","Catatan"].slice(0,jumlah)),500,572,18)
-
 func _input(e):
 	if selesai_main:return
 	if e.is_action_pressed("ui_cancel"):
@@ -295,7 +247,6 @@ func _input(e):
 	get_viewport().set_input_as_handled()
 	posisi=(e.position-awal)/skala
 	if e is InputEventMouseButton and e.button_index!=1:
-		if k==10 and tab==3 and e.pressed:gulir=clampi(gulir+(1 if e.button_index==5 else -1),0,2)
 		return
 	if e is InputEventMouseButton or e is InputEventScreenTouch:
 		klik=e.pressed
@@ -322,23 +273,6 @@ func tekan():
 			elif tahapan and p.distance_to(Vector2(616,324))<140:
 				ambil=1
 				sudut=(p-Vector2(616,324)).angle()
-		10:
-			for i in 5:
-				if Rect2(52,170+i*73,165,56).has_point(p):
-					tab=i
-					gulir=0
-					return
-			var q=p-jendela
-			if Rect2(0,0,650,43).has_point(q):ambil=0
-			elif Rect2(175,265,300,53).has_point(q):
-				if tab==2 and not temuan:pesan="Geser kaca ke titik kuning pada foto."
-				elif tab<jumlah and not tab in bukti:
-					bukti.append(tab)
-					skor+=1
-					w.bunyi([740])
-					if skor==jumlah:akhir(true)
-			elif tab==2:ambil=1
-			elif tab==3:gulir=(gulir+1)%3
 		19:
 			for i in jalur.size():
 				if sel(i).has_point(p):jalur[i]=(jalur[i]+1)%4
@@ -376,13 +310,6 @@ func geser():
 				roda=maxf(0,roda+angle_difference(sudut,a))
 				sudut=a
 				if roda>=TAU-.04:akhir(true)
-		10:
-			if ambil==0:
-				jendela=(jendela+posisi-mula).clamp(Vector2(220,142),Vector2(320,200))
-				mula=posisi
-			elif ambil==1:
-				kaca=(posisi-jendela).clamp(Vector2(80,93),Vector2(560,194))
-				if kaca.distance_to(Vector2(508,186))<53:temuan=true
 func lepas():
 	if k in [5,18] and posisi.distance_to(mula)<15:
 		putar[ambil]=(putar[ambil]+1)%4

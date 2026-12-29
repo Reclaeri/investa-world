@@ -12,6 +12,13 @@ var rumah=[]
 var surya=[]
 var lamp=[]
 var kebun:=Node3D.new()
+var taman_pot := Node3D.new()
+var observatorium := preload("res://scripts/nature/observatorium.gd").new()
+var pot_taman: Array[Node3D] = []
+var irigasi = preload("res://scripts/nature/irigasi.gd").new()
+var bangku_misi: Node3D
+var bagian_bangku: Array[Node3D] = []
+var posisi_bagian_bangku: Array[Vector3] = []
 var fasilitas:=Node3D.new()
 var kawanan=[]
 var meter=[]
@@ -19,8 +26,38 @@ var pintu=[]
 var rol=[]
 var indikator=[]
 var keluaran=Node3D.new()
-var rancangan=Node3D.new()
 var angin:=0.0
+var kapal_akhir: Node3D
+var mesin_pabrik: Array[Node3D] = []
+var label_mesin_pabrik: Array[Label3D] = []
+var stan_festival := Node3D.new()
+
+func kapal_sandar() -> Node3D:
+	if not is_instance_valid(kapal_akhir):
+		kapal_akhir = preload("res://aset/nature/kapal_pesisir.tscn").instantiate()
+		add_child(kapal_akhir)
+		kapal_akhir.position = Vector3(271,-1.15,5.2)
+		kapal_akhir.rotation.y = PI / 2.0
+	return kapal_akhir
+
+func bangun_festival():
+	add_child(stan_festival)
+	stan_festival.hide()
+	for i in 3:
+		var p := Vector3(-31.0 + i * 3.8,0,12.6)
+		for sisi in [-1,1]:
+			b(p+Vector3(sisi*1.25,1.3,0),Vector3(.10,2.6,.12),"6e594a",false,stan_festival)
+		b(p+Vector3(0,.78,0),Vector3(2.45,.18,.9),"c3935a",false,stan_festival)
+		b(p+Vector3(0,.35,0),Vector3(2.44,.7,.12),"f4d29a",false,stan_festival)
+		for j in 6:
+			var panel = b(p+Vector3((j-2.5)*.43,2.4,.17),Vector3(.43,.10,1.28),
+				["74a785","f7e6be"][(i+j)%2],false,stan_festival)
+			panel.rotation.x = .22
+		for j in 3:
+			bulat(p+Vector3((j-1)*.51,1.0,.25),Vector3(.32,.28,.34),
+				["e5ac42","74a85b","ee815e"][j],stan_festival)
+		var nama = tanda(p+Vector3(0,2.73,.12),["Hasil kebun","Festival Hijau","Daur ulang"][i],36)
+		nama.reparent(stan_festival)
 const PUTIH="fff2d6"
 const BESI="244861"
 const KAYU="aa6740"
@@ -199,6 +236,9 @@ func bangun(d):
 	w=d
 	for n in [tetap,kebun,fasilitas]:add_child(n)
 	jelajah.bangun(self)
+	add_child(irigasi)
+	irigasi.bangun(self)
+	bangun_festival()
 	for p in PUSAT:
 		aula(p[0],p[1],p[2],p[3])
 		detail_aula(v(p[0],0,p[1]),p[3])
@@ -280,17 +320,12 @@ func bangun(d):
 		b(p+Vector3.UP,v(2,2,2),["39975a","efaa29","5386cc"][i],true)
 		b(p+v(0,2,0),v(2.2,.24,2.2),BESI)
 	add_child(keluaran)
-	add_child(rancangan)
 	for i in 12:rol.append(b(v(-41,.98,-11+i*.37),v(2,.2,.32),BESI,false,self))
 	for sisi in [-1,1]:
 		b(v(-41+sisi*1.1,.61,-9.1),v(.24,1.2,4.5),"efa728")
 		b(v(-31+sisi*1.4,1.0,-12),v(.35,2,2),"318575")
 	for i in 3:
 		b(v(-32+i,.5,-11),v(.86,.94,.84),["ebb14a","55924b","9b6649"][i],false,keluaran)
-	for x in [-24,-16]:
-		var ranc=b(v(x,.55,6),v(3,1.1,1),"60cafa",false,rancangan)
-		ranc.material_override.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-		ranc.material_override.albedo_color.a=.42
 	for x in [-41,-31,31,41]:
 		indikator.append(b(v(x,2.44,-12.92),v(.42,.22,.26),"5ff692",false,self))
 	for x in [18,23,28]:
@@ -298,15 +333,26 @@ func bangun(d):
 			b(v(x,.19,12+j*1.3),v(4,.45,1),"875937")
 			for i in 5:bulat(v(x+i*.72-1.44,.56,12+j*1.3),v(.65,.83,.62),"76b04b")
 	jembatan_sungai(0.0)
-	for i in 2+w.jenjang:
-		var p=v(-20+(i-(1+w.jenjang)*.5)*5.6/(2+w.jenjang),0,10)
-		bulat(p,v(1.12,.28,1.12),"654124",kebun)
-		var dewasa = ["08_Sunflower_Mature.glb", "12_Tomato_Mature.glb", "16_Lettuce_Mature.glb"]
-		preload("res://scripts/nature/aset_misi.gd").buat(kebun, "Investakidz_Gardening_Kit/" + dewasa[i % dewasa.size()], p+Vector3.UP*.12, 2.25)
+	add_child(taman_pot)
+	taman_pot.hide()
+	for i in 2 + w.jenjang:
+		var pot = preload("res://scripts/nature/pot_tanam.gd").new()
+		taman_pot.add_child(pot)
+		pot.position = Vector3(-20 + (i - (1 + w.jenjang) * .5) * 1.65, 0, 10.7)
+		pot.bangun(i)
+		pot_taman.append(pot)
 	for x in [-23,-17]:
-		for z in [8,10,12]:pohon(v(x,0,z),.75,kebun)
+		for z in [8,10]:pohon(v(x,0,z),.75,kebun)
 	for x in [-24,-16]:
-		var bangku=preload("res://scripts/nature/aset_misi.gd").buat(fasilitas,"Investakidz_Recycling_Workshop/08_Modular_Park_Bench.glb",v(x,0,6),2.0)
+		var bangku=preload("res://scripts/nature/aset_misi.gd").buat(self if x == -24 else fasilitas,"Investakidz_Recycling_Workshop/08_Modular_Park_Bench.glb",v(x,0,6),2.0)
+		if bangku:
+			preload("res://scripts/inti/duduk.gd").tandai(bangku,Vector3(0,.32,.08),PI)
+			if x == -24:
+				bangku_misi = bangku
+				for nama in ["Bench_Leg_Left", "Bench_Leg_Right", "Bench_Seat", "Bench_Backrest"]:
+					var bagian := bangku.find_child(nama, true, false) as Node3D
+					bagian_bangku.append(bagian)
+					posisi_bagian_bangku.append(bagian.position)
 		if bangku==null:
 			for s in [-1,1]:b(v(x+s,.32,6),v(.25,.64,.6),BESI,false,fasilitas)
 			for j in 3:b(v(x,.68,5.7+j*.3),v(3,.15,.26),KAYU,false,fasilitas)
@@ -340,7 +386,7 @@ func bangun(d):
 		var nama=tanda(orang.position+Vector3.UP*2.7,data[2],28)
 		warga.append([orang,nama,orang.position])
 	rumput(rng)
-	warga[3][2]=jelajah.titik(18,-126)
+	warga[3][2] = observatorium.to_global(observatorium.PENELITI)
 	var bibit=jelajah.titik(-95,-104)
 	for i in 3:
 		var q=bibit+v(2+i*.85,.4,-2)
@@ -368,7 +414,6 @@ func _process(delta):
 	for i in indikator.size():
 		indikator[i].visible=sin(w.t*3+i)>0
 	keluaran.visible=w.tahap==4
-	rancangan.visible=w.tahap==5
 	for r in rumah:
 		var p=w.pemain.position-r[0]
 		r[1].visible=abs(p.x)>10 or abs(p.z)>7
@@ -530,9 +575,16 @@ func detail_fasilitas():
 func pasang_aset_misi():
 	var aset=preload("res://scripts/nature/aset_misi.gd")
 	# Mesin dan alat ditaruh di tepi ruangan, tidak menutupi titik interaksi.
-	var mesin=["01_Plastic_Recycling_Machine.glb","02_Paper_Processing_Machine.glb","03_Metal_Processing_Machine.glb","04_Compost_Machine.glb"]
-	for i in mesin.size():
-		aset.buat(self,"Investakidz_Recycling_Machines/"+mesin[i],v(-42+i*2,0,-17.0),1.3)
+	mesin_pabrik.resize(aset.MESIN_DAUR_ULANG.size())
+	for i in aset.MESIN_DAUR_ULANG.size():
+		var urutan: Array = [3,4,1,2]
+		var titik := Vector3(-42 + urutan[i] * 2, 0, -17)
+		b(titik + Vector3.UP * 0.13, v(1.78, 0.09, 1.6), aset.WARNA_MESIN[i].darkened(0.24), false, self)
+		mesin_pabrik[i] = aset.buat(self, "Investakidz_Recycling_Machines/" + aset.MESIN_DAUR_ULANG[i], titik + Vector3.UP * .17, 1.3)
+		var label_mesin = tanda(titik + Vector3.UP * 2.1, aset.NAMA_MESIN[i], 27)
+		label_mesin.modulate = aset.WARNA_MESIN[i]
+		label_mesin.visibility_range_end = 16.0
+		label_mesin_pabrik.append(label_mesin)
 	aset.buat(self,"Investakidz_Conveyor_Station/Recycling_Conveyor_Station.glb",v(-43,0,-9),1.25)
 	aset.buat(self,"Investakidz_Recycling_Workshop/01_Workbench.glb",v(-28,0,-16.7),1.2)
 	aset.buat(self,"Investakidz_Recycling_Workshop/02_Material_Shelf.glb",v(-25.5,0,-16.8),1.1)
@@ -540,9 +592,12 @@ func pasang_aset_misi():
 	aset.buat(self,"Investakidz_Recycling_Workshop/10_Three_Compartment_Recycling_Bin.glb",v(-48,0,-5),1.0)
 	# Peralatan digital dan energi menemani lokasi misi yang sudah ada.
 	var digital="Investakidz_Innovation_Nature_Island/Digital_Detective/"
+	b(v(-7,.14,-40),v(3.1,.1,2.6),"48758a",false,self)
+	b(v(7,.14,-41),v(3.1,.1,2.6),"48758a",false,self)
 	aset.buat(self,digital+"Computer_Workstation/00_Investigation_Workstation_Assembly.glb",v(-7,0,-40),1.3)
 	aset.buat(self,digital+"Investigation_Board/01_Investigation_Board_Evidence_Set.glb",v(7,0,-41),1.25)
 	var energi="Investakidz_Innovation_Nature_Island/Power_Up_the_Island/"
+	b(v(38,.14,-17),v(11,.1,2.15),"556f6a",false,self)
 	aset.buat(self,energi+"Energy_Control_Station/01_Energy_Control_Console.glb",v(34,0,-17),1.25)
 	aset.buat(self,energi+"Energy_Control_Station/02_Battery_Storage_Cabinet.glb",v(38,0,-17),1.25)
 	konsol_baterai=aset.buat(self,energi+"Energy_Control_Station/01_Energy_Control_Console.glb",
@@ -579,3 +634,15 @@ func sorot_indikator(node: MeshInstance3D, aktif: bool):
 	bahan.emission_enabled = true
 	bahan.emission = bahan.albedo_color
 	node.material_override = bahan
+
+func rakit_bangku(jumlah: int, progres := 0.0):
+	if not is_instance_valid(bangku_misi):
+		return
+	bangku_misi.visible = w.tahap >= 5
+	for i in bagian_bangku.size():
+		var bagian := bagian_bangku[i]
+		bagian.visible = i <= jumlah
+		var posisi := posisi_bagian_bangku[i]
+		if i == jumlah:
+			posisi += Vector3(0, .16, .24) * (1.0 - progres)
+		bagian.position = posisi

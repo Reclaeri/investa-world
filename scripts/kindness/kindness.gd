@@ -219,11 +219,14 @@ var waktu_desa = preload("res://scripts/kindness/waktu_desa.gd").new()
 const Duduk = preload("res://scripts/inti/duduk.gd")
 const TEMPAT_KURSI = [Vector3(-18,0,23), Vector3(-15.5,0,23), Vector3(-13,0,23)]
 
+var simpanan_desa := ConfigFile.new()
+var benda_tuntas: Array = []
+var pesta_akhir_dimulai := false
+
 func _ready():
-	var cfg = ConfigFile.new()
 	misi_ke = 0
-	if cfg.load("user://kindness_%d.cfg" % jenjang) == OK:
-		misi_ke = clampi(cfg.get_value("misi", "selesai", 0), 0, 3)
+	if simpanan_desa.load("user://kindness_%d.cfg" % jenjang) == OK:
+		misi_ke = clampi(simpanan_desa.get_value("misi", "selesai", 0), 0, 3)
 	if misi_ke >= 3: selesai[2] = true
 	super._ready()
 	tombol_sapu = tombol(ui, "Sapu", func(): pass)
@@ -341,9 +344,97 @@ func _ready():
 	var suasana = preload("res://scripts/knowledge/suasana.gd").new()
 	suasana.name = "SuasanaDesa"
 	add_child(suasana)
+	if pulihkan_misi():
+		return
+	if misi_ke == 2 and not simpanan_desa.has_section_key("misi", "langkah"):
+		buka_panel("Festival Persahabatan\nSave lama hanya mencatat dua misi yang sudah selesai.")
+		tombol(panel, "Lanjut ke cutscene akhir", pulihkan_pesta_lama)
+		tombol(panel, "Kembali ke desa", tutup_panel)
+		return
 	var intro = preload("res://scripts/kindness/intro_desa.gd").new()
 	intro.name = "IntroDesa"
 	add_child(intro)
+
+func simpan_misi(langkah_aktif: int):
+	simpanan_desa.set_value("misi", "selesai", misi_ke)
+	simpanan_desa.set_value("misi", "langkah", langkah_aktif)
+	simpanan_desa.set_value("misi", "benda_tuntas", benda_tuntas.duplicate() if langkah_aktif >= 0 else [])
+	if simpanan_desa.save("user://kindness_%d.cfg" % jenjang) != OK:
+		push_warning("Progres Kindness tidak dapat disimpan")
+
+func pulihkan_misi() -> bool:
+	var tersimpan: int = simpanan_desa.get_value("misi", "langkah", -1)
+	if tersimpan < 0 or misi_ke >= 3:
+		return false
+	langkah = susun(misi_ke)
+	if tersimpan > langkah.size() or (tersimpan == langkah.size() and misi_ke != 2):
+		return false
+	ke = tersimpan
+	aktif = true
+	benda_tuntas = simpanan_desa.get_value("misi", "benda_tuntas", [])
+	if misi_ke == 0:
+		if ke >= 4:
+			for data in langkah[4][2]:
+				if ke > 4 or benda_tuntas.has(data[0]):
+					petak_di(data[1]).atur(1.0)
+		if ke >= 6:
+			for data in langkah[6][2]:
+				if ke > 6 or benda_tuntas.has(data[0]):
+					palung[data[0].get_slice(" ", 1)].get_node("Isi").show()
+		if ke >= 8:
+			for data in langkah[8][2]:
+				if ke > 8 or benda_tuntas.has(data[0]):
+					pulihkan_pagar(data[0].get_slice(" ", 1), data[1])
+	elif misi_ke == 1:
+		papan_terpasang = clampi(ke - 2, 0, 4)
+		jembatan.atur_batas(papan_terpasang)
+		for i in range(papan_terpasang, 4):
+			var roboh: Array = jembatan._roboh(i)
+			jembatan.bagian[i].position = roboh[0]
+			jembatan.bagian[i].rotation = roboh[1]
+	if misi_ke == 2:
+		pulihkan_perlengkapan_pesta()
+	if ke == langkah.size():
+		tamat()
+	else:
+		buat_langkah()
+	return true
+
+func pulihkan_pesta_lama():
+	tutup_panel()
+	langkah = susun(misi_ke)
+	ke = langkah.size()
+	aktif = true
+	pulihkan_perlengkapan_pesta()
+	tamat()
+
+func pulihkan_perlengkapan_pesta():
+	if ke > 1:
+		for i in 3 + jenjang:
+			var ornamen = Node3D.new()
+			pendopo.add_child(ornamen)
+			ornamen.position = Vector3((i - 1 - jenjang * 0.5) * 12.0 / (2 + jenjang), 3.15, 0.9)
+			pendopo.ornamen(ornamen, i, pendopo.WARNA[i])
+	for indeks in [2, 3]:
+		if ke < indeks:
+			break
+		for data in langkah[indeks][2]:
+			if ke == indeks and not benda_tuntas.has(data[0]):
+				continue
+			var hasil = Node3D.new()
+			add_child(hasil)
+			hasil.position = data[2]
+			if indeks == 3:
+				pendopo.kursi(hasil)
+				Duduk.tandai(hasil, Vector3(0, 0.27, -0.1), PI)
+			else:
+				hasil.position.y = 1.08
+				if data[0] == "Susu":
+					Ternak.botol_susu(self, hasil)
+				elif ASET.has(data[0]):
+					var model_barang = load(ASET[data[0]][0]).instantiate()
+					model_barang.scale = Vector3.ONE * ASET[data[0]][1]
+					hasil.add_child(model_barang)
 
 # ---------- dunia ----------
 func model(scene: PackedScene, pos: Vector3, skala: float) -> Node3D:
@@ -936,6 +1027,8 @@ func buat_langkah():
 	tertaruh.clear()
 	var s = langkah[ke]
 	for d in s[2]:
+		if benda_tuntas.has(d[0]):
+			continue
 		var node = Node3D.new()
 		node.position = d[1]
 		add_child(node)
@@ -1082,6 +1175,8 @@ func mulai():
 	aktif = true
 	ke = 0
 	langkah = susun(misi_ke)
+	benda_tuntas.clear()
+	simpan_misi(ke)
 	papan_terpasang = 0
 	bawa.clear()
 	if misi_ke == 1:   # cutscene jembatan roboh dulu
@@ -1304,16 +1399,13 @@ func selesai_benda(b: Dictionary):
 		petak.atur(1.0)
 		Ternak.serpihan(self, b.node.position + Vector3.UP, petak.warna_panen(), 40)
 	if b.nama.begins_with("Pagar"):     # pagar yang sudah utuh tetap berdiri
-		var jenis: String = b.nama.get_slice(" ", 1)
-		var utuh := Ternak.pagar(self, self, KANDANG[jenis].lebar, KANDANG[jenis].depan)
-		utuh.position = b.node.position
-		Ternak.susun_pagar(utuh, 1.0)
-		tutup_kandang(jenis)
+		pulihkan_pagar(b.nama.get_slice(" ", 1), b.node.position)
 	if b.nama == "Pasang di sini":
 		jembatan.pasang(papan_terpasang)
 		papan_terpasang += 1
 	dekat = {}
 	benda.erase(b)
+	benda_tuntas.append(b.nama)
 	b.node.queue_free()
 	bunyi([659, 880])
 	if benda.is_empty():
@@ -1326,19 +1418,34 @@ func selesai_benda(b: Dictionary):
 					tw.tween_interval(i * 0.15)
 					tw.tween_method(petak.atur, 0.0, 1.0, 1.5)
 		ke += 1
+		benda_tuntas.clear()
 		if ke < langkah.size():
+			simpan_misi(ke)
 			buat_langkah()
 		else:
 			tamat()
+	else:
+		simpan_misi(ke)
+
+func pulihkan_pagar(jenis: String, posisi: Vector3):
+	var utuh := Ternak.pagar(self, self, KANDANG[jenis].lebar, KANDANG[jenis].depan)
+	utuh.position = posisi
+	Ternak.susun_pagar(utuh, 1.0)
+	tutup_kandang(jenis)
 
 func tamat():
 	if not aktif or misi_ke >= 3:
 		return
+	if misi_ke == 2 and not pesta_akhir_dimulai:
+		pesta_akhir_dimulai = true
+		terkunci = true
+		simpan_misi(ke)
+		var pesta = preload("res://scripts/kindness/pesta_akhir.gd").new(self)
+		pesta.selesai.connect(func(): tamat(), CONNECT_ONE_SHOT)
+		add_child(pesta)
+		return
 	aktif = false
 	misi_ke += 1
-	var cfg = ConfigFile.new()
-	cfg.set_value("misi", "selesai", misi_ke)
-	if cfg.save("user://kindness_%d.cfg" % jenjang) != OK: push_warning("Progres Kindness tidak dapat disimpan")
 	lurah.position = POS_LURAH[misi_ke]
 	xp += 100
 	koin += 50
@@ -1361,6 +1468,7 @@ func tamat():
 		for i in 10:
 			confetti(Vector3(-27 + i * 1.5, 0, 17))
 	simpan_progres()
+	simpan_misi(-1)
 	buka_panel("Misi selesai!\n%s\n+100 XP   +50 Koin   +1 Bintang" % teks)
 	if misi_ke < 3:
 		tombol(panel, "Mulai misi %d - %s" % [7+misi_ke,NAMA[misi_ke]], mulai)
@@ -1465,6 +1573,8 @@ func gerak_medan(arah: Vector3, delta: float) -> Vector3:
 
 func _physics_process(delta):
 	super._physics_process(delta)
+	if pesta_akhir_dimulai and misi_ke == 2:
+		return
 	waktu_jalan += delta
 	pejalan = pejalan.filter(func(x): return is_instance_valid(x.node))
 	for x in pejalan:

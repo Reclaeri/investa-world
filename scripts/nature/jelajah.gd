@@ -148,6 +148,8 @@ func bangun_fasilitas():
 			d.b(p+Vector3(4.0,6.3,-1.8),Vector3(.18,2.2,.18),d.BESI,false,d)
 			d.bulat(p+Vector3(4.0,7.5,-1.8),Vector3.ONE*.55,"ffc34e",d)
 
+var bahan_tanah: ShaderMaterial
+
 func bangun(dunia):
 	d=dunia
 	rng.seed=3108
@@ -172,9 +174,10 @@ func bangun(dunia):
 	var tanah=MeshInstance3D.new()
 	tanah.mesh=ArrayMesh.new()
 	tanah.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
-	tanah.material_override=ShaderMaterial.new()
-	tanah.material_override.shader=preload("res://aset/nature/taman.gdshader")
-	tanah.material_override.set_shader_parameter("lintasan",ImageTexture.create_from_image(lintasan))
+	bahan_tanah = ShaderMaterial.new()
+	bahan_tanah.shader = preload("res://aset/nature/taman.gdshader")
+	bahan_tanah.set_shader_parameter("lintasan", ImageTexture.create_from_image(lintasan))
+	tanah.material_override = bahan_tanah
 	d.add_child(tanah)
 	tanah.create_trimesh_collision()
 	var laut=d.b(Vector3(0,-1.6,0),Vector3(1100,.4,1100),"48bad1",false,d)
@@ -211,6 +214,7 @@ func bangun(dunia):
 		if dekat:continue
 		var p=titik(x,z)
 		var s=rng.randf_range(.85,1.94)
+		if d.observatorium.jalur_pandang(Vector2(x,z)):continue
 		if i%3==0:
 			if z>60 and x<0:pinus(p,s)
 			else:d.pohon(p,s)
@@ -302,17 +306,9 @@ func lokasi(i):
 				kaca.material_override.albedo_color.a=.5
 				d.b(q+Vector3(0,.4,sisi*2),Vector3(9,.8,1.45),d.KAYU,true)
 		2:
-			d.b(q+Vector3.UP*2,Vector3(8,4,7),d.PUTIH,true)
-			d.b(q+Vector3.UP*4,Vector3(10,.5,8),WARNA)
-			d.bulat(q+Vector3.UP*4,Vector3(8.8,8.8,8.8),"4084ac")
-			for x in range(-3,4):d.b(q+Vector3(x,2,-3.55),Vector3(.8,1.9,.2),d.BESI).material_override=d.w.jam.jendela_bahan
-			for j in 4:
-				var m=d.b(q+Vector3(0,6.2+j*.9,-2-j),Vector3.ONE,d.BESI if j%2 else KREM)
-				m.mesh=CylinderMesh.new()
-				m.mesh.height=1.58
-				m.mesh.top_radius=.72+j*.16
-				m.mesh.bottom_radius=.72+j*.16
-				m.rotation.x=-.84
+			d.add_child(d.observatorium)
+			d.observatorium.position = q
+			d.observatorium.bangun(d)
 		3:
 			for x in [-8,0,8]:
 				var dasar=q+Vector3(x,0,0)
@@ -388,7 +384,8 @@ func lokasi(i):
 func gerak(delta):
 	for k in baling:k.rotation.z+=delta*d.angin
 	var malam: bool = d.w.jam.jam >= 18.0 or d.w.jam.jam < 4.0
-	if lampu:lampu.material_override.emission_energy_multiplier=2.0 if malam else 0.0
+	var mercusuar_aktif: bool = malam and (d.w.tahap >= 22 or (d.w.tahap == 21 and d.w.pos_aktif))
+	if lampu:lampu.material_override.emission_energy_multiplier=2.0 if mercusuar_aktif else 0.0
 	if sorot_mercusuar:
-		sorot_mercusuar.visible=malam
+		sorot_mercusuar.visible=mercusuar_aktif
 		sorot_mercusuar.rotation.y+=delta*0.35

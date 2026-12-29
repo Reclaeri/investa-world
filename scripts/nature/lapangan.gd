@@ -40,6 +40,8 @@ var optimal:=0.48
 var asal_modul:=Vector3(0,0.21,1.57)
 var soket:=Vector3(2.37,.15,-1.35)
 var lampu:=OmniLight3D.new()
+var ujung_sekop := Vector3.ZERO
+var sekop_aktif := false
 
 func mulai(desa,id_tugas):
 	w=desa
@@ -93,6 +95,7 @@ func mulai(desa,id_tugas):
 	queue_redraw()
 
 func kebun():
+	fase = -1
 	jumlah=2+w.jenjang
 	d.b(Vector3(0,.07,0),Vector3(6,.18,1.9),"845332",false,alas)
 	for s in [-1,1]:
@@ -113,6 +116,11 @@ func kebun():
 func peralatan():
 	if alat:alat.queue_free()
 	var berkas=["karung_pakan","gembor"]
+	if fase == -1 or fase == 3:
+		alat=preload("res://scripts/nature/aset_misi.gd").buat(alas,"Investakidz_Gardening_Kit/01_Hand_Shovel.glb",Vector3.ZERO,1.55)
+		petunjuk = "Geser sekop maju-mundur untuk menggali." if fase == -1 else "Dorong tanah kembali ke setiap lubang sebelum menyiram."
+		alat.hide()
+		return
 	if fase==1:
 		alat=Node3D.new()
 		alas.add_child(alat)
@@ -222,6 +230,9 @@ func _process(dt):
 	if not tahan:return
 	var q=lokal(posisi,.24).clamp(Vector3(-3.3,0,-1.15),Vector3(3.3,1,1.4))
 	alat.position=q+Vector3(.32,.28,.26)
+	if fase == -1 or fase == 3:
+		kerja_tanah(q)
+		return
 	alat.rotation.z=-.62 if fase==0 else 0.0
 	if fase==1:alat.position=q
 	if fase==2:alat.rotation.x=-.5
@@ -244,6 +255,24 @@ func _process(dt):
 					tumbuhkan(i, 3)
 	if lengkap():berikut()
 
+func kerja_tanah(q: Vector3):
+	var jarak := q.distance_to(ujung_sekop) if sekop_aktif else 0.0
+	ujung_sekop = q
+	sekop_aktif = true
+	alat.rotation.z = sin(waktu * 9.0) * 0.22 - 0.40
+	if jarak < 0.008:
+		return
+	for i in jumlah:
+		if status[i] >= 1.0 or q.distance_to(target[i].position) > .62:
+			continue
+		status[i] = minf(1.0,status[i] + minf(.15,jarak) * 2.2)
+		target[i].scale.y = lerpf(.28,.09,status[i]) if fase == -1 else lerpf(.14,.24,status[i])
+		target[i].material_override.albedo_color = Color("b9854c").lerp(Color("553521"),status[i] if fase == -1 else 1.0-status[i])
+		if status[i] >= 1.0:
+			w.bunyi([420,625])
+	if lengkap():
+		berikut()
+
 func lengkap():
 	return status.all(func(x):return x>=1)
 
@@ -252,12 +281,13 @@ func berikut():
 	if fase==2:
 		tutup(true)
 		return
-	fase+=1
+	fase = 3 if fase == 1 else 2 if fase == 3 else fase + 1
 	status.fill(0.0)
 	peralatan()
 
 func berhenti():
 	tahan=false
+	sekop_aktif = false
 	if alat:alat.hide()
 	for a in air:a.hide()
 
@@ -295,7 +325,9 @@ func _draw():
 			var p=layar(target[i].position)
 			draw_arc(p,44*skala,0,TAU,40,Color("ffe89ca0"),3*skala,true)
 			if status[i]>0:draw_arc(p,44*skala,-PI/2,TAU*status[i]-PI/2,40,HIJAU,6*skala,true)
-	if k==6:
+	if k==6 and (fase == -1 or fase == 3):
+		label(baki(),"Gali tanah" if fase == -1 else "Tutup lubang",250,Color("15796a"))
+	elif k==6:
 		label(baki(),["1   •   Kompos","2   •   Seret bibit ini","3   •   Siram"][fase],250,Color("15796a"))
 	elif fase==1:
 		draw_arc(layar(soket),53*skala,0,TAU,40,HIJAU,5*skala,true)
@@ -349,7 +381,7 @@ func lepas():
 	if k==6 and fase==1:
 		for i in jumlah:
 			if status[i]==0 and posisi.distance_to(layar(target[i].position))<72*skala:
-				tumbuhkan(i, 1)
+				tumbuhkan(i, 0)
 				status[i]=1
 				w.bunyi([590,740])
 				if lengkap():berikut()

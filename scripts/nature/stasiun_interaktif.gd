@@ -86,14 +86,7 @@ func mulai(map, kelompok: String):
 	meja_visual.add_child(viewport)
 	mini_dunia = Node3D.new()
 	viewport.add_child(mini_dunia)
-	var lingkungan = WorldEnvironment.new()
-	lingkungan.environment = Environment.new()
-	lingkungan.environment.background_mode = Environment.BG_COLOR
-	lingkungan.environment.background_color = Color("bed9d0")
-	lingkungan.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	lingkungan.environment.ambient_light_color = Color("fff4dc")
-	lingkungan.environment.ambient_light_energy = .85
-	mini_dunia.add_child(lingkungan)
+	ASET.pencahayaan_pratinjau(mini_dunia)
 	kamera = Camera3D.new()
 	kamera.position = Vector3(3.0, 3.1, 7.5)
 	mini_dunia.add_child(kamera)
@@ -108,12 +101,9 @@ func mulai(map, kelompok: String):
 	lantai.mesh = permukaan
 	lantai.position.y = -.04
 	var bahan_lantai = StandardMaterial3D.new()
-	bahan_lantai.albedo_color = Color("a8cbbf")
+	bahan_lantai.albedo_color = Color("476977")
 	lantai.material_override = bahan_lantai
 	mini_dunia.add_child(lantai)
-	var lampu = DirectionalLight3D.new()
-	lampu.rotation_degrees = Vector3(-58, -20, 0)
-	mini_dunia.add_child(lampu)
 	foto = TextureRect.new()
 	foto.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	foto.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

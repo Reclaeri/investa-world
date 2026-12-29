@@ -10,6 +10,8 @@ var waktu := 0.0
 var jarum := 0.0
 var pusat: float
 var toleransi: float
+var urutan_lahan := 0
+var taburan_berhasil := 0
 var pesan := "Pas di hijau, tekan Spasi atau ketuk Tabur"
 var sibuk := true
 var panel := Vector2.ZERO
@@ -18,9 +20,10 @@ var skala := 1.0
 func mulai(d, lahan, urutan: int):
 	desa = d
 	petak = lahan
+	urutan_lahan = urutan
+	taburan_berhasil = 0
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	pusat = [0.5,0.67,0.36,0.57,0.43][urutan % 5]
-	toleransi = 0.16 - 0.035 * d.jenjang
+	atur_putaran()
 	var kaki: Vector3 = d.pemain.global_position
 	var terbaik := INF
 	for p in petak.titik:
@@ -47,10 +50,17 @@ func mulai(d, lahan, urutan: int):
 	await tw.finished
 	sibuk = false
 
+func atur_putaran():
+	pusat = [0.5,0.67,0.36,0.57,0.43][(urutan_lahan + taburan_berhasil) % 5]
+	toleransi = (0.16 - 0.035 * desa.jenjang) * [1.0, 0.78, 0.58][taburan_berhasil]
+	waktu = 0.0
+	jarum = 0.0
+	pesan = "Pas di hijau, tekan Spasi atau ketuk Tabur"
+
 func _process(delta):
 	if not sibuk:
 		waktu += delta
-		jarum = 0.5 - 0.5*cos(waktu*(1.85+desa.jenjang*0.32))
+		jarum = 0.5 - 0.5*cos(waktu*(1.85+desa.jenjang*0.32)*(1.0+taburan_berhasil*0.35))
 		desa.karung_pupuk.rotation.x = -0.52-jarum*0.56
 	queue_redraw()
 
@@ -68,7 +78,7 @@ func _draw():
 	panel = Vector2(size.x/2-280*skala,size.y-165*skala)
 	draw_set_transform(panel,0,Vector2.ONE*skala)
 	kotak(Rect2(0,0,560,150),Color("183e36f5"),24)
-	teks("Memupuk " + petak.nama_sayur(),29,22,Color("ffdb87"))
+	teks("Memupuk %s  (%d/3)" % [petak.nama_sayur(),taburan_berhasil+1],29,22,Color("ffdb87"))
 	draw_string(ThemeDB.fallback_font,Vector2(483,28),"Batal",0,-1,17,Color.WHITE)
 	teks(pesan,55,18,Color.WHITE)
 	kotak(Rect2(35,70,490,16),Color("db9756"),8)
@@ -124,7 +134,12 @@ func tabur():
 		alir.tween_property(butir,"scale",Vector3.ZERO,0.35).set_delay(1.0)
 		alir.tween_callback(butir.queue_free).set_delay(1.36)
 	await alir.finished
-	tutup(true)
+	taburan_berhasil += 1
+	if taburan_berhasil >= 3:
+		tutup(true)
+	else:
+		atur_putaran()
+		sibuk = false
 
 func tutup(ok:bool):
 	sibuk = true

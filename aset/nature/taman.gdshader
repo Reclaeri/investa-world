@@ -1,5 +1,7 @@
 shader_type spatial;
 uniform sampler2D lintasan : filter_linear, repeat_disable;
+uniform vec4 galian = vec4(0.);
+uniform vec2 penutup_galian;
 varying vec2 p;
 float acak(vec2 v) {
  vec3 r=fract(vec3(v.xyx)*vec3(.1031,.1030,.0973));
@@ -13,6 +15,8 @@ float halus(vec2 q) {
 }
 void vertex(){p=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;}
 void fragment(){
+ bool di_bawah_jalan=p.x>penutup_galian.x && p.x<penutup_galian.y;
+ if(!di_bawah_jalan && p.x>galian.x && p.x<galian.y && abs(p.y-galian.z)<galian.w){discard;}
  vec2 d=texture(lintasan,p/vec2(560.,480.)+.5).rg;
  float n=halus(p*.19);
  float mikro=halus(p*vec2(14.,6.));

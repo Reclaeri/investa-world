@@ -27,6 +27,12 @@ var kecepatan := 1.0
 var ditutup := false
 var waktu := 0.0
 var asal := Vector3.ZERO
+var sedang_masuk := false
+var barang_konveyor: Array[Dictionary] = []
+var antrian: Array[int] = []
+var terlewat := 0
+var jeda_muncul := 0.0
+var dipegang: Dictionary = {}
 
 func mulai(pemain):
 	w = pemain
@@ -49,18 +55,7 @@ func mulai(pemain):
 	wadah.add_child(viewport)
 	dunia = Node3D.new()
 	viewport.add_child(dunia)
-	var env = WorldEnvironment.new()
-	env.environment = Environment.new()
-	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color("adc7c1")
-	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color = Color("e6f4e7")
-	env.environment.ambient_light_energy = 0.85
-	dunia.add_child(env)
-	var matahari = DirectionalLight3D.new()
-	matahari.rotation_degrees = Vector3(-55, -25, 0)
-	matahari.light_energy = 1.0
-	dunia.add_child(matahari)
+	ASET.pencahayaan_pratinjau(dunia)
 	camera = Camera3D.new()
 	camera.position = Vector3(0, 10, 11)
 	dunia.add_child(camera)
@@ -73,7 +68,9 @@ func mulai(pemain):
 	if selesai_pilah >= jumlah:
 		call_deferred("tutup", true)
 	else:
-		buat_benda()
+		for i in range(selesai_pilah, jumlah):
+			antrian.append(i)
+		perbarui_status()
 
 func box(parent: Node3D, pos: Vector3, ukuran: Vector3, warna: Color) -> MeshInstance3D:
 	var m = MeshInstance3D.new()
@@ -89,7 +86,7 @@ func box(parent: Node3D, pos: Vector3, ukuran: Vector3, warna: Color) -> MeshIns
 	return m
 
 func bangun_mesin():
-	box(dunia, Vector3(0, -.22, 0), Vector3(13, .35, 9), Color("c8d9ca"))
+	box(dunia, Vector3(0, -.22, 0), Vector3(13, .35, 9), Color("476977"))
 	mesin = ASET.buat(dunia, "Investakidz_Conveyor_Station/Recycling_Conveyor_Station.glb",
 		Vector3(0, 0, 1.45), 4.0, PI / 2)
 	animasi_sabuk = mesin.find_child("AnimationPlayer", true, false)
@@ -121,15 +118,22 @@ func set_jalan(nilai: bool):
 		tween.tween_property(bagian, "position:y", y, .12)
 
 func buat_benda():
-	jenis = selesai_pilah % (2+w.jenjang)
-	benda = Node3D.new()
-	dunia.add_child(benda)
-	benda.position = AWAL_BENDA
-	var model=preload("res://scripts/nature/aset_misi.gd").sampah(benda,jenis,2.6,int(selesai_pilah/(2+w.jenjang)))
+	if antrian.is_empty():return
+	var id: int = antrian.pop_front()
+	var kategori: int = id % (2+w.jenjang)
+	var objek := Node3D.new()
+	dunia.add_child(objek)
+	objek.position = AWAL_BENDA + Vector3(0,0,randf_range(-.2,.2))
+	objek.rotation.y = randf_range(-PI,PI)
+	var model=ASET.sampah(objek,kategori,2.6,int(id/(2+w.jenjang)))
 	if model == null:
-		box(benda,Vector3.ZERO,Vector3(.65,.2,.45),WARNA[jenis])
-	status.text = "Tangkap benda di konveyor dan seret ke wadah yang sesuai."
-	label_progres.text = "Terpilah %d / %d" % [selesai_pilah,jumlah]
+		box(objek,Vector3.ZERO,Vector3(.65,.2,.45),WARNA[kategori])
+	barang_konveyor.append({"node":objek,"id":id,"kategori":kategori})
+	perbarui_status()
+
+func perbarui_status():
+	label_progres.text = "Terpilah %d/%d   •   Terlewat %d   •   Di sabuk %d" % [selesai_pilah,jumlah,terlewat,barang_konveyor.size()]
+	status.text = "Seret sampah ke wadah sesuai. Sampah terlewat akan kembali."
 
 func buat_ui():
 	var layout = VBoxContainer.new()
@@ -177,14 +181,28 @@ func buat_ui():
 	atas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func _process(delta):
-	if ditutup or not is_instance_valid(benda): return
+	if ditutup:return
 	waktu += delta
 	var laju = kecepatan * (1.0 + w.jenjang * .35)
 	if animasi_sabuk:
 		animasi_sabuk.speed_scale = laju
-	if jalan and not pegang:
-		benda.position.x -= delta * laju * 1.376
-		if benda.position.x < -4.1: benda.position = AWAL_BENDA
+	if jalan:
+		jeda_muncul -= delta
+		if jeda_muncul <= 0 and not antrian.is_empty() and barang_konveyor.size() < 4 + w.jenjang:
+			buat_benda()
+			jeda_muncul = [2.1,1.5,1.05][w.jenjang]
+		for item in barang_konveyor.duplicate():
+			if not dipegang.is_empty() and item.node == dipegang.node:continue
+			item.node.position.x -= delta * laju * 1.05
+			if item.node.position.x < -4.1:
+				barang_konveyor.erase(item)
+				antrian.append(item.id)
+				terlewat += 1
+				var jatuh: Node3D = item.node
+				var tw := create_tween()
+				tw.tween_property(jatuh,"position:y",TINGGI_SABUK-1.5,.4)
+				tw.tween_callback(jatuh.queue_free)
+				perbarui_status()
 
 func posisi_3d(pos: Vector2) -> Vector3:
 	var vp = Vector2(pos.x / size.x * viewport.size.x, pos.y / size.y * viewport.size.y)
@@ -192,34 +210,54 @@ func posisi_3d(pos: Vector2) -> Vector3:
 	return p if p != null else Vector3.ZERO
 
 func _input(event):
-	if ditutup: return
+	if ditutup or sedang_masuk: return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		tutup(false)
 		return
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+	if (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT) or event is InputEventScreenTouch:
 		var p = posisi_3d(event.position)
 		if event.pressed:
-			if is_instance_valid(benda) and p.distance_to(benda.position) < .9:
-				pegang = true
-				get_viewport().set_input_as_handled()
+			for item in barang_konveyor:
+				if p.distance_to(item.node.position) < .9:
+					dipegang = item
+					pegang = true
+					get_viewport().set_input_as_handled()
+					break
 		elif pegang:
 			pegang = false
+			var item_kembali := dipegang
+			benda = dipegang.node
+			jenis = dipegang.kategori
+			barang_konveyor.erase(dipegang)
+			dipegang = {}
 			if absf(p.x - BAK[jenis].x) < 1.0 and absf(p.z - BAK[jenis].z) < 1.05:
-				selesai_pilah += 1
-				w.pilah_tersimpan = selesai_pilah
-				w.simpan()
-				w.bunyi([550,760])
-				benda.queue_free()
-				if selesai_pilah >= jumlah: tutup(true)
-				else: buat_benda()
+				masukkan_ke_saluran()
 			else:
 				status.text = "Coba lagi: benda ini masuk ke wadah %s." % NAMA[jenis]
 				benda.position = AWAL_BENDA
+				barang_konveyor.append(item_kembali)
 			get_viewport().set_input_as_handled()
-	elif event is InputEventMouseMotion and pegang:
-		benda.position = posisi_3d(event.position)
+	elif (event is InputEventMouseMotion or event is InputEventScreenDrag) and pegang:
+		dipegang.node.position = posisi_3d(event.position)
 		get_viewport().set_input_as_handled()
+
+func masukkan_ke_saluran():
+	sedang_masuk = true
+	var tw := create_tween()
+	tw.tween_property(benda, "position", BAK[jenis] + Vector3.UP * 0.22, 0.18)
+	tw.tween_property(benda, "position:y", TINGGI_SABUK - 1.3, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await tw.finished
+	if ditutup:
+		return
+	selesai_pilah += 1
+	w.pilah_tersimpan = selesai_pilah
+	w.simpan()
+	w.bunyi([550,760])
+	benda.queue_free()
+	sedang_masuk = false
+	if selesai_pilah >= jumlah: tutup(true)
+	else: perbarui_status()
 
 func tutup(ok: bool):
 	if ditutup: return

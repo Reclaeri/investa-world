@@ -4,6 +4,7 @@ const NAVY=Color("143846")
 const KRIM=Color("fff4d8")
 const EMAS=Color("ffd565")
 const TOSKA=Color("178676")
+const ASET_JARING = preload("res://scripts/nature/aset_misi.gd")
 const POSTER_RESMI = preload("res://aset/nature/paket/Investakidz_Innovation_Nature_Island/Digital_Detective/Evidence_Images/04_Official_Environmental_Festival_Poster.png")
 var w
 var k:int
@@ -17,7 +18,7 @@ var skor:=0
 var kamera:=Camera3D.new()
 var sebelumnya:Camera3D
 var air:=Node3D.new()
-var jaring:=Node3D.new()
+var jaring: Node3D
 var botol=[]
 var keping=[]
 var ambil:=-1
@@ -27,6 +28,11 @@ var fokus:=0.0
 var kapal=[]
 var pegang:=false
 var hasil_jaring: Array=[]
+var keranjang: Node3D
+var posisi_keranjang := Vector3(5.5, 0.12, 2.8)
+var armada: Array[Node3D] = []
+var sorot_laut: MeshInstance3D
+const TITIK_SOROT := Vector3(0, -1.36, 230)
 
 func mulai(desa):
 	w=desa
@@ -37,6 +43,9 @@ func mulai(desa):
 	if k==1:
 		pesan="Geser jaring ke botol yang hanyut. Biarkan ikan berenang."
 		kolam()
+		skor = w.tangkapan_teluk
+		if skor >= sasaran:
+			call_deferred("tutup",true)
 	elif k==8:
 		pesan="Seret dua potongan untuk menukarnya. Sambungkan gambar poster asli."
 		sasaran=4+w.jenjang*2
@@ -45,8 +54,38 @@ func mulai(desa):
 		if keping==range(sasaran):keping.reverse()
 	else:
 		pesan="Arahkan cahaya ke kapal kuning sampai kapalnya menjawab."
-		for i in sasaran:kapal.append(-1.15+2.3*i/(sasaran-1))
-		kapal.shuffle()
+		laut()
+
+func laut():
+	sebelumnya = get_viewport().get_camera_3d()
+	add_child(air)
+	add_child(kamera)
+	kamera.fov = 54.0
+	kamera.look_at_from_position(Vector3(0, 55, 213), Vector3(0, -1, 279))
+	kamera.make_current()
+	for i in sasaran:
+		var sudut := lerpf(-0.55, 0.55, float(i) / (sasaran - 1))
+		kapal.append(sudut)
+		var perahu = preload("res://aset/nature/kapal_pesisir.tscn").instantiate()
+		air.add_child(perahu)
+		perahu.position = TITIK_SOROT + Vector3(sin(sudut) * 57.0, 0.1, cos(sudut) * 57.0)
+		perahu.rotation.y = PI + sudut
+		armada.append(perahu)
+	sorot_laut = MeshInstance3D.new()
+	air.add_child(sorot_laut)
+	sorot_laut.position = TITIK_SOROT + Vector3.UP * 0.24
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for p in [Vector3.ZERO, Vector3(-5,0,73), Vector3(5,0,73)]:
+		st.add_vertex(p)
+	sorot_laut.mesh = st.commit()
+	var cahaya := StandardMaterial3D.new()
+	cahaya.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cahaya.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cahaya.cull_mode = BaseMaterial3D.CULL_DISABLED
+	cahaya.albedo_color = Color(1.0,0.87,0.55,0.28)
+	sorot_laut.material_override = cahaya
+	sorot_laut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func kolam():
 	add_child(air)
@@ -59,7 +98,9 @@ func kolam():
 	var tw=create_tween().set_parallel()
 	tw.tween_property(kamera,"global_transform",tujuan,.5)
 	tw.tween_property(kamera,"fov",49.,.5)
+	jaring = Node3D.new()
 	air.add_child(jaring)
+	keranjang = ASET_JARING.buat(air,"Investakidz_Waste_Collection/01_Collection_Basket.glb",posisi_keranjang,2.3)
 	# Posisi model disetel agar Capture_Point berada tepat di pusat jaring.
 	var model_jaring=preload("res://scripts/nature/aset_misi.gd").buat(jaring,"Investakidz_Cleaning_Tools/05_River_Net.glb",Vector3(0,.54,2.65),2.8)
 	if model_jaring==null:
@@ -87,44 +128,57 @@ func _process(dt):
 	waktu+=dt
 	queue_redraw()
 	if k==1:
+		if not hasil_jaring.is_empty() and jaring.position.distance_to(posisi_keranjang) < 1.5 and pegang:
+			tuang_jaring()
+			return
 		for i in botol.size():
 			var n=botol[i]
 			n.position.x+=dt*(1.05+.35*w.jenjang+.14*(i%3))
 			if n.position.x>8:n.position.x=-8
 			n.position.y=.18+.065*sin(waktu*3+i)
 			n.rotation.y=.26*sin(waktu*2+i)
-			if waktu<.62 or not pegang or n.position.distance_to(jaring.position)>.86:continue
+			if waktu<.62 or not pegang or not hasil_jaring.is_empty() or n.position.distance_to(jaring.position)>.86:continue
 			if i%3==2:
 				n.position.x+=1.4
 				pesan="Itu ikan. Cari botol putih bertutup merah."
 			else:
-				# Salinan singkat di jaring menunjukkan hasil tangkapan sebelum disimpan.
-				var hasil=n.duplicate()
-				jaring.add_child(hasil)
-				hasil.position=Vector3(randf_range(-.25,.25),.32,randf_range(-.25,.25))
-				hasil.scale=Vector3.ONE*.7
-				hasil_jaring.append(hasil)
-				var tw_hasil=create_tween()
-				tw_hasil.tween_interval(.65)
-				tw_hasil.tween_property(hasil,"scale",Vector3.ZERO,.22)
-				tw_hasil.tween_callback(hasil.queue_free)
+				var tangkapan = n.duplicate()
+				jaring.add_child(tangkapan)
+				tangkapan.position=Vector3(0,.32,0)
+				tangkapan.scale=Vector3.ONE*.7
+				hasil_jaring.append(tangkapan)
 				n.position.x=-9
 				n.position.z=randf_range(-2.6,2.6)
-				skor+=1
-				w.bunyi([520,740])
-				pesan="Bagus! Botol sudah masuk keranjang."
-				if skor==sasaran:
-					tutup(true)
-					return
+				pesan="Botol tertangkap. Arahkan jaring ke keranjang di kanan."
 	elif k==21:
 		arah=clampf(arah+Input.get_axis("ui_left","ui_right")*dt*1.5,-1.35,1.35)
-		var tepat=absf(arah-kapal[skor])<.16-.025*w.jenjang
+		sorot_laut.rotation.y = arah
+		for i in armada.size():
+			var sudut: float = kapal[i] + sin(waktu * 0.55 + i) * 0.025
+			armada[i].position.x = sin(sudut) * 57.0
+			armada[i].position.y = TITIK_SOROT.y + 0.12 * sin(waktu * 2.1 + i)
+			armada[i].visible = i >= skor
+		var sasaran_sudut: float = kapal[skor] + sin(waktu * 0.55 + skor) * 0.025
+		var tepat=absf(arah-sasaran_sudut)<.12-.02*w.jenjang
 		fokus=clampf(fokus+dt*(1.4 if tepat else -2.),0,1)
 		if fokus>=1.:
 			skor+=1
 			w.bunyi([870,640])
 			fokus=0
 			if skor==sasaran:tutup(true)
+
+func tuang_jaring():
+	var tangkapan: Node3D = hasil_jaring.pop_back()
+	tangkapan.reparent(air)
+	var tuang := create_tween()
+	tuang.tween_property(tangkapan, "position", posisi_keranjang + Vector3.UP * 0.3, 0.27)
+	skor += 1
+	w.tangkapan_teluk = skor
+	w.simpan()
+	w.bunyi([520,740])
+	pesan = "Botol masuk keranjang. Cari botol berikutnya."
+	if skor == sasaran:
+		tutup(true)
 
 func kotak(r,c,rad=12):
 	var s=StyleBoxFlat.new()
@@ -157,7 +211,7 @@ func gambar(r,id):
 
 func _draw():
 	if not aktif:return
-	if k!=1:draw_rect(Rect2(Vector2.ZERO,size),Color("102b3edb"))
+	if k==8:draw_rect(Rect2(Vector2.ZERO,size),Color("102b3edb"))
 	draw_set_transform(asal,0,Vector2.ONE*skala)
 	kotak(Rect2(14,15,972,60),NAVY,18)
 	kotak(Rect2(23,25,6,40),TOSKA,3)
@@ -173,17 +227,13 @@ func _draw():
 		if ambil>=0:gambar(Rect2(posisi-ubin(ambil).size*.5,ubin(ambil).size),keping[ambil])
 		teks(Vector2(500,492),"Petunjuk • Cocokkan gambar di tepi potongan hingga poster menyatu.",18)
 	elif k==21:
-		var pusat=Vector2(500,475)
-		for r in [128,216,312,350]:draw_arc(pusat,r,-2.93,-.21,72,Color("318496"),2)
-		draw_colored_polygon(PackedVector2Array([pusat,pusat+Vector2.UP.rotated(arah-.13)*372,pusat+Vector2.UP.rotated(arah+.13)*372]),Color("fff99383"))
-		for i in kapal.size():
-			var p=pusat+Vector2.UP.rotated(kapal[i])*310
-			var warna=EMAS if i==skor else (Color("61f4ab") if i<skor else Color("7693a6"))
-			draw_colored_polygon(PackedVector2Array([p+Vector2(-31,-7),p+Vector2(31,-7),p+Vector2(17,11),p+Vector2(-19,11)]),warna)
-			kotak(Rect2(p-Vector2(12,23),Vector2(24,15)),warna,3)
-			if i==skor:draw_arc(p,41,-PI*.5,TAU*fokus-PI*.5,40,EMAS,6)
-		draw_circle(pusat,23,EMAS)
-		teks(Vector2(500,404),"Geser sinar atau gunakan tombol panah",17)
+		if skor < armada.size():
+			var titik_kapal := armada[skor].global_position + Vector3.UP * 4.4
+			var p := (kamera.unproject_position(titik_kapal) - asal) / skala
+			draw_circle(p, 8, EMAS, false, 2.0)
+			if fokus > 0.0:
+				draw_arc(p, 16, -PI * 0.5, TAU * fokus - PI * 0.5, 24, EMAS, 3)
+		teks(Vector2(500,486),"Arahkan sorot ke kapal bertanda kuning.",17)
 	kotak(Rect2(260,530,480,50),NAVY,16)
 	var progres=float(skor)/maxi(sasaran,1)
 	kotak(Rect2(278,570,444,4),Color("6e9ba0"),2)
@@ -224,7 +274,9 @@ func _input(e):
 		var p=Plane(Vector3.UP,.12).intersects_ray(kamera.global_position,kamera.project_ray_normal(e.position))
 		if p!=null:jaring.position=air.to_local(p).clamp(Vector3(-6,-.01,-3.35),Vector3(6,.01,3.35))
 	if k==21 and (pegang or e is InputEventMouseMotion):
-		arah=clampf(Vector2.UP.angle_to(posisi-Vector2(500,475)),-1.35,1.35)
+		var titik: Variant = Plane(Vector3.UP, TITIK_SOROT.y).intersects_ray(kamera.project_ray_origin(e.position), kamera.project_ray_normal(e.position))
+		if titik != null and titik.z > TITIK_SOROT.z + 1.0:
+			arah = clampf(atan2(titik.x, titik.z - TITIK_SOROT.z), -1.35, 1.35)
 
 func tutup(ok):
 	if not aktif:return
@@ -237,6 +289,8 @@ func tutup(ok):
 		var tw=create_tween()
 		tw.tween_property(kamera,"global_transform",sebelumnya.global_transform,.4)
 		await tw.finished
+		sebelumnya.make_current()
+	elif k==21:
 		sebelumnya.make_current()
 	w.penanda.show()
 	selesai.emit(ok)
