@@ -19,7 +19,7 @@ func _ready():
 		for z in range(-18,19):
 			var p = Vector2i(x,z)
 			var a = p.abs()
-			var blok = p.length() < 9.5 or a.distance_to(Vector2i(15,15)) < 2.0
+			var blok = p.length() < 7.2 or a.distance_to(Vector2i(15,15)) < 2.0
 			blok = blok or a.distance_to(Vector2i(12,12)) < 1.6
 			blok = blok or (a.x >= 16 and a.y <= 4) or (z <= -18 and a.x >= 3)
 			blok = blok or p.distance_to(Vector2i(0,12)) < 1.8

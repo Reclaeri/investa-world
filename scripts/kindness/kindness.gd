@@ -355,15 +355,28 @@ func _ready():
 	intro.name = "IntroDesa"
 	add_child(intro)
 
-func simpan_misi(langkah_aktif: int):
+func simpan() -> bool:
+	return simpan_misi(ke if aktif else -1)
+
+func simpan_misi(langkah_aktif: int) -> bool:
 	simpanan_desa.set_value("misi", "selesai", misi_ke)
 	simpanan_desa.set_value("misi", "langkah", langkah_aktif)
+	simpanan_desa.set_value("misi", "aktif", langkah_aktif >= 0)
 	simpanan_desa.set_value("misi", "benda_tuntas", benda_tuntas.duplicate() if langkah_aktif >= 0 else [])
-	if simpanan_desa.save("user://kindness_%d.cfg" % jenjang) != OK:
+	var sisa: Array = []
+	if langkah_aktif >= 0 and langkah_aktif < langkah.size():
+		for data in langkah[langkah_aktif][2]:
+			if not benda_tuntas.has(data[0]): sisa.append(data[0])
+	simpanan_desa.set_value("misi", "sisa", sisa)
+	var hasil := simpanan_desa.save("user://kindness_%d.cfg" % jenjang)
+	if hasil != OK:
 		push_warning("Progres Kindness tidak dapat disimpan")
+	return hasil == OK
 
 func pulihkan_misi() -> bool:
 	var tersimpan: int = simpanan_desa.get_value("misi", "langkah", -1)
+	if simpanan_desa.has_section_key("misi", "aktif") and not bool(simpanan_desa.get_value("misi", "aktif", false)):
+		return false
 	if tersimpan < 0 or misi_ke >= 3:
 		return false
 	langkah = susun(misi_ke)
@@ -372,6 +385,10 @@ func pulihkan_misi() -> bool:
 	ke = tersimpan
 	aktif = true
 	benda_tuntas = simpanan_desa.get_value("misi", "benda_tuntas", [])
+	if not simpanan_desa.has_section_key("misi", "benda_tuntas") and simpanan_desa.has_section_key("misi", "sisa") and ke < langkah.size():
+		var sisa_lama: Array = simpanan_desa.get_value("misi", "sisa", [])
+		for data in langkah[ke][2]:
+			if not sisa_lama.has(data[0]): benda_tuntas.append(data[0])
 	if misi_ke == 0:
 		if ke >= 4:
 			for data in langkah[4][2]:
@@ -583,17 +600,17 @@ func bangun_dunia():
 			bahan.set_shader_parameter("tekstur", mi.mesh.surface_get_material(0).albedo_texture)
 			mi.material_override = bahan
 	jembatan = Jembatan.new(self, sungai)
-	var tukang = load("res://aset/karakter/Tukang_Bangunan_3D.glb").instantiate()
+	var tukang = Node3D.new()
 	tukang.name = "TukangBangunan"
 	tukang.position = Vector3(19, 0, 13)
 	tukang.rotation.y = PI
-	tukang.scale = Vector3.ONE * 1.2
 	add_child(tukang)
-	var petani = load("res://aset/karakter/Petani_3D.glb").instantiate()
+	preload("res://scripts/inti/model_warga.gd").pasang_aset(tukang, "res://aset/karakter/Tukang_Bangunan_3D.glb", 1.2)
+	var petani = Node3D.new()
 	petani.name = "BuTani"
 	petani.position = Vector3(172, 0, 34)
-	petani.scale = Vector3.ONE * 1.2
 	add_child(petani)
+	preload("res://scripts/inti/model_warga.gd").pasang_aset(petani, "res://aset/karakter/Petani_3D.glb", 1.2)
 	add_child(pendopo)
 	pendopo.bangun(self)
 	gapura_bunga()
@@ -1105,6 +1122,7 @@ func buat_langkah():
 				tempat = gudang
 				break
 		benda.append({"node": node, "tujuan": tanda, "nama": d[0], "lumbung":tempat})
+	simpan()
 
 # kotoran berupa daun kering dan sampah kecil yang bisa disapu bersih
 func tumpukan_sampah(induk: Node3D):
@@ -1408,6 +1426,8 @@ func selesai_benda(b: Dictionary):
 	benda_tuntas.append(b.nama)
 	b.node.queue_free()
 	bunyi([659, 880])
+	if not benda.is_empty():
+		simpan()
 	if benda.is_empty():
 		badan.lompat_senang()
 		if langkah[ke][2][0][0].begins_with("Tanaman"):   # petak lain ikut tumbuh
@@ -1446,6 +1466,7 @@ func tamat():
 		return
 	aktif = false
 	misi_ke += 1
+	simpan()
 	lurah.position = POS_LURAH[misi_ke]
 	xp += 100
 	koin += 50
@@ -1573,6 +1594,11 @@ func gerak_medan(arah: Vector3, delta: float) -> Vector3:
 
 func _physics_process(delta):
 	super._physics_process(delta)
+	if is_instance_valid(lurah):
+		preload("res://scripts/inti/model_warga.gd").hadap_pemain(lurah, pemain, delta)
+	for objek in benda:
+		if objek.nama == "Nenek" and not bawa.has(objek):
+			preload("res://scripts/inti/model_warga.gd").hadap_pemain(objek.node, pemain, delta)
 	if pesta_akhir_dimulai and misi_ke == 2:
 		return
 	waktu_jalan += delta

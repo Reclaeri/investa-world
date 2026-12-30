@@ -121,13 +121,21 @@ func _kunci(ya: bool):
 
 func _physics_process(_delta):
 	var w = get_parent()
-	if sibuk or w.terkunci or w.pemain == null:
+	if sibuk or w.terkunci or w.pemain == null or w.sedang_mengantar():
 		return
 	if w.pemain.position.distance_to(PINTU) < 1.5:
 		masuk()
 
 func masuk():
 	var w = get_parent()
+	if sibuk or w.terkunci or w.sedang_mengantar():
+		return
+	# Turun dahulu apabila pemain datang dengan sepeda.
+	if is_instance_valid(w.sepeda) and w.sepeda.dinaiki:
+		w.sepeda.ganti()
+		if w.sepeda.dinaiki:
+			return
+	w.simpan_progres()
 	_kunci(true)
 	await _gerak_pintu(true)
 	await _jalan([KAKI_TANGGA, DEPAN_PINTU, DALAM])
@@ -166,6 +174,7 @@ func keluar():
 	await _gerak_pintu(true)
 	await _jalan([DEPAN_PINTU, KAKI_TANGGA, PINTU + Vector3(0, 0, 3)])
 	await _gerak_pintu(false)
+	w.posisi_aman = w.pemain.position
 	_kunci(false)
 	if w.boleh_keluar() and not w.portal.has(0):
 		w.gerbang(Vector3(0, 0, 28), 0, "Kembali ke Lobby")

@@ -8,6 +8,8 @@ var roda := []
 var dari := 0
 var ke := 1
 var tunggu := 0.0
+static var frame_kendaraan := -1
+static var daftar_kendaraan: Array = []
 # persimpangan dan sambungan jalan
 const SIMPUL = [Vector2(-108,-115), Vector2(108,-115), Vector2(108,0), Vector2(108,115), Vector2(-108,115),
 	Vector2(282,-115), Vector2(282,0), Vector2(282,115)]
@@ -54,19 +56,25 @@ func _ready():
 
 func _physics_process(delta: float):
 	var depan := -global_basis.z
-	var halangan: Array = get_tree().get_nodes_in_group("kendaraan")
+	# Ambil daftar grup sekali per physics frame, bukan sekali per kendaraan.
+	var frame := Engine.get_physics_frames()
+	if frame != frame_kendaraan:
+		frame_kendaraan = frame
+		daftar_kendaraan = get_tree().get_nodes_in_group("kendaraan")
 	var p = get_parent().get("pemain")
-	if p:
-		halangan.append(p)
 	var target := CEPAT
-	for h in halangan:
-		var v: Vector3 = h.global_position - global_position
-		var maju := v.dot(depan)
-		if h != self and maju > 0.0 and maju < 10.0 and (v - depan * maju).length() < 3.0:
+	for h in daftar_kendaraan:
+		if h == self or not is_instance_valid(h) or not h.is_inside_tree():
+			continue
+		if di_depan(h.global_position, depan, 10.0):
 			target = 0.0
-	# jangan saling menunggu selamanya di persimpangan
+			break
+	var dekat_pemain: bool = p != null and p.global_position.distance_squared_to(global_position) < 14.0 * 14.0
+	if p != null and (di_depan(p.global_position, depan, 12.0) or p.global_position.distance_squared_to(global_position) < 4.0 * 4.0):
+		target = 0.0
+	# Timeout kemacetan tidak boleh mengabaikan pemain di dekat kendaraan.
 	tunggu = tunggu + delta if target == 0.0 else 0.0
-	if tunggu > 4.0 and (p == null or p.global_position.distance_to(global_position) > 10.0):
+	if tunggu > 4.0 and not dekat_pemain:
 		target = CEPAT
 		if tunggu > 6.0:
 			tunggu = 0.0
@@ -83,3 +91,11 @@ func _physics_process(delta: float):
 	position = pos
 	if arah.length() > 0.05:
 		rotation.y = atan2(-arah.x, -arah.z)
+
+
+func di_depan(pos: Vector3, depan: Vector3, batas: float) -> bool:
+	var v := pos - global_position
+	if v.length_squared() >= batas * batas + 9.0:
+		return false
+	var maju := v.dot(depan)
+	return maju > 0.0 and maju < batas and (v - depan * maju).length_squared() < 9.0

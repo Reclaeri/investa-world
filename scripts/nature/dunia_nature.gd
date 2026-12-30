@@ -431,7 +431,12 @@ func _process(delta):
 		var a=w.t*.63+i
 		var gerak=sin(a)*3 if i>=4 else 0.0
 		data[0].position=data[2]+v(gerak,abs(sin(a*6))*.055,0)
-		data[0].rotation.y=-signf(cos(a))*1.57 if i>=4 else PI+sin(a)*.28
+		if i >= 4:
+			data[0].rotation.y = -signf(cos(a)) * 1.57
+		elif data[0].global_position.distance_squared_to(w.pemain.global_position) > 49.0:
+			data[0].rotation.y = PI + sin(a) * .28
+		else:
+			preload("res://scripts/inti/model_warga.gd").hadap_pemain(data[0], w.pemain, delta)
 		for j in 4:data[0].get_child(j).rotation.x=sin(a*7)*(.48 if i>=4 else .08)*(1 if j in [0,3] else -1)
 		data[1].position=data[0].position+Vector3.UP*2.7
 

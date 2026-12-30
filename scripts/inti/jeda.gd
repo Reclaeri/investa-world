@@ -7,6 +7,7 @@ var lapisan: Control
 var kanvas: Control
 var tirai: ColorRect
 var tombol_lobby: Button
+var tombol_simpan: Button
 var kelas: Label
 var angka_xp: Label
 var angka_koin: Label
@@ -56,6 +57,18 @@ func _ready():
 			tombol_lobby.add_theme_stylebox_override(keadaan, gaya)
 		tombol_lobby.pressed.connect(ke_lobby)
 		lapisan.add_child(tombol_lobby)
+	tombol_simpan = Button.new()
+	tombol_simpan.text = "💾  Simpan progres"
+	tombol_simpan.custom_minimum_size = Vector2(205, 52)
+	tombol_simpan.add_theme_font_size_override("font_size", 18)
+	for keadaan in ["normal", "hover", "pressed"]:
+		var gaya = StyleBoxFlat.new()
+		gaya.bg_color = Color("3187d9") if keadaan == "normal" else Color("55a7eb") if keadaan == "hover" else Color("2363a7")
+		gaya.set_corner_radius_all(14)
+		gaya.set_content_margin_all(12)
+		tombol_simpan.add_theme_stylebox_override(keadaan, gaya)
+	tombol_simpan.pressed.connect(simpan)
+	lapisan.add_child(tombol_simpan)
 	get_viewport().size_changed.connect(atur_ukuran)
 	atur_ukuran()
 	lapisan.hide()
@@ -114,12 +127,14 @@ func atur_ukuran():
 	kanvas.position = Vector2(0, (layar.y - UKURAN.y * skala) / 2.0)
 	if tombol_lobby:
 		tombol_lobby.position = Vector2(UKURAN.x * skala + 24, 24)
+	tombol_simpan.position = Vector2(UKURAN.x * skala + 24, 90 if tombol_lobby else 24)
 
 func buka():
 	if dunia.terkunci or get_tree().paused:
 		return
 	if tombol_lobby:
-		tombol_lobby.visible = dunia.boleh_keluar()
+		tombol_lobby.show()
+	tombol_simpan.text = "💾  Simpan progres"
 	kelas.text = JENJANG[dunia.jenjang]
 	kelas.add_theme_font_size_override("font_size", 40 if dunia.jenjang == 0 else 25)
 	angka_xp.text = "XP %d" % dunia.xp
@@ -161,11 +176,14 @@ func ke_lobby():
 
 func ke_menu():
 	lanjut()
-	if not dunia.boleh_keluar():
-		dunia.buka_panel("Selesaikan semua misi di area ini sebelum keluar ke menu utama.")
-		dunia.tombol(dunia.panel, "Kembali bermain", dunia.tutup_panel)
+	if not dunia.simpan_saat_ini():
+		dunia.buka_panel("Progres belum berhasil disimpan. Periksa penyimpanan lalu coba lagi.")
+		dunia.tombol(dunia.panel, "Kembali", dunia.tutup_panel)
 		return
 	dunia.keluar_ke_menu()
+
+func simpan():
+	tombol_simpan.text = "✓  Progres disimpan" if dunia.simpan_saat_ini() else "Gagal menyimpan"
 
 func _unhandled_input(event):
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:

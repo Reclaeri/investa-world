@@ -263,7 +263,7 @@ func muat():
 		terkunci = true
 		selesaikan_pos.call_deferred()
 
-func simpan():
+func simpan() -> bool:
 	var cfg=ConfigFile.new()
 	cfg.set_value("misi","tahap",tahap)
 	cfg.set_value("misi","foto",foto_bukti)
@@ -286,7 +286,9 @@ func simpan():
 	cfg.set_value("misi", "pos_tuntas", pos_tuntas)
 	cfg.set_value("jelajah","lokasi",kunjungan.duplicate())
 	sesi[jenjang]=cfg
-	if cfg.save(berkas)!=OK:push_warning("Progres Nature hanya tersimpan selama sesi ini")
+	var hasil := cfg.save(berkas)
+	if hasil != OK:push_warning("Progres Nature hanya tersimpan selama sesi ini")
+	return hasil == OK
 
 func perbarui():
 	for n in sampah.values():n.queue_free()
@@ -553,13 +555,6 @@ func area_npc():
 	if latihan_dekat():return 3
 	if stasiun_dekat() >= 0:return 4
 	return 2 if dekat_orang>=0 else 0
-
-func _unhandled_input(event):
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F and tahap == 1:
-		buka_misi()
-		get_viewport().set_input_as_handled()
-		return
-	super._unhandled_input(event)
 
 func antar_ke_misi():
 	if terkunci or not dipulihkan or not sasaran.is_finite():

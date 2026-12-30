@@ -244,6 +244,7 @@ func pulau():
 # ---------- Rumah keluar dari jalan, dan trotoar ----------
 var rumah_ada := []
 var dalam_toko := false
+var cache_ruas_jalan: Array = []
 
 func ruas_jalan() -> Array:
 	var r := []
@@ -255,15 +256,25 @@ func ruas_jalan() -> Array:
 	return r
 
 func di_jalan(p: Vector2, u: Vector2, jarak_tambah: float) -> bool:
-	# Lewati ruas yang terlalu jauh untuk menyentuh titik mana pun di kotak.
-	var radius = u.length()*0.5 + jarak_tambah
-	for r in ruas_jalan():
-		if Geometry2D.get_closest_point_to_segment(p,r[0],r[1]).distance_to(p) > radius+r[2]:
+	# Ruas tetap selama satu pembangunan dunia. Tolak ruas yang bounding
+	# box-nya terlalu jauh sebelum melakukan 25 pengujian asli.
+	if cache_ruas_jalan.is_empty():
+		for r in ruas_jalan():
+			var a: Vector2 = r[0]
+			var z: Vector2 = r[1]
+			cache_ruas_jalan.append([a, z, r[2], a.min(z), a.max(z)])
+	var setengah := u.abs() * 0.5
+	for r in cache_ruas_jalan:
+		var radius: float = r[2] + jarak_tambah
+		var batas: Vector2 = setengah + Vector2.ONE * (radius + 0.001)
+		var bawah: Vector2 = r[3] - batas
+		var atas: Vector2 = r[4] + batas
+		if p.x < bawah.x or p.x > atas.x or p.y < bawah.y or p.y > atas.y:
 			continue
 		for i in 5:
 			for j in 5:
 				var q := p + Vector2((i / 4.0 - 0.5) * u.x, (j / 4.0 - 0.5) * u.y)
-				if Geometry2D.get_closest_point_to_segment(q, r[0], r[1]).distance_to(q) < r[2] + jarak_tambah:
+				if Geometry2D.get_closest_point_to_segment(q, r[0], r[1]).distance_to(q) < radius:
 					return true
 	return false
 

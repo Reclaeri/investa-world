@@ -9,7 +9,7 @@ func _process(_delta: float):
 	var k := get_viewport().get_camera_3d()
 	if p == null or k == null:
 		return
-	p.collision_mask |= 2
+	# Mask pemain sudah diatur sekali di main.gd.
 	var di_dalam := kotak.has_point(Vector2(p.position.x, p.position.z))
 	atap.visible = not di_dalam
 	for d in dinding:

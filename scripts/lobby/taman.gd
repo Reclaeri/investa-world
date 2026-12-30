@@ -83,20 +83,24 @@ static func bangun(dunia: Node3D):
 	var hijau2 = mat(Color("3f9e3a"), 0.9, 0.0, 0.0, true)
 	var kayu = mat(Color("8a5a34"), 0.9, 0.0, 0.0, true)
 	var besi = mat(Color("2f3b4f"), 0.35, 0.7)
-	# air mancur
-	pasang(dunia, silinder(8.3, 0.8), Vector3(0, 0.4, 0), batu)
-	pasang(dunia, silinder(7.6, 0.1), Vector3(0, 0.82, 0), air)
+	# Air mancur dan seluruh efeknya memakai skala yang sama.
+	var mancur = Node3D.new()
+	mancur.name = "AirMancur"
+	mancur.scale = Vector3.ONE * 0.72
+	dunia.add_child(mancur)
+	pasang(mancur, silinder(8.3, 0.8), Vector3(0, 0.4, 0), batu)
+	pasang(mancur, silinder(7.6, 0.1), Vector3(0, 0.82, 0), air)
 	var bibir = TorusMesh.new()
 	bibir.inner_radius = 7.6
 	bibir.outer_radius = 8.5
 	bibir.rings = 96
-	pasang(dunia, bibir, Vector3(0, 0.95, 0), batu)
-	pasang(dunia, silinder(1.6, 3.2, 1.0), Vector3(0, 2.4, 0), batu)
-	pasang(dunia, silinder(1.2, 0.8, 3.2), Vector3(0, 4.2, 0), batu)
-	pasang(dunia, silinder(2.9, 0.1), Vector3(0, 4.62, 0), air)
-	pasang(dunia, silinder(0.45, 1.8, 0.25), Vector3(0, 5.4, 0), batu)
-	pasang(dunia, bola(0.5), Vector3(0, 6.4, 0), mat(Color("ffd23f"), 0.25, 0.8))
-	air_mancur(dunia)
+	pasang(mancur, bibir, Vector3(0, 0.95, 0), batu)
+	pasang(mancur, silinder(1.6, 3.2, 1.0), Vector3(0, 2.4, 0), batu)
+	pasang(mancur, silinder(1.2, 0.8, 3.2), Vector3(0, 4.2, 0), batu)
+	pasang(mancur, silinder(2.9, 0.1), Vector3(0, 4.62, 0), air)
+	pasang(mancur, silinder(0.45, 1.8, 0.25), Vector3(0, 5.4, 0), batu)
+	pasang(mancur, bola(0.5), Vector3(0, 6.4, 0), mat(Color("ffd23f"), 0.25, 0.8))
+	air_mancur(mancur)
 	var s = StaticBody3D.new()
 	var k = CollisionShape3D.new()
 	k.shape = CylinderShape3D.new()
@@ -104,7 +108,7 @@ static func bangun(dunia: Node3D):
 	k.shape.height = 1.4
 	k.position.y = 0.7
 	s.add_child(k)
-	dunia.add_child(s)
+	mancur.add_child(s)
 	var r = RandomNumberGenerator.new()
 	r.seed = 3
 	for sx in [-1, 1]:

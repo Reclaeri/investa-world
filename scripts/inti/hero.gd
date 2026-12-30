@@ -21,8 +21,10 @@ void vertex() {
 	VERTEX = mix(VERTEX, t, tangan);
 }
 void fragment() { ALBEDO = texture(tekstur, UV).rgb; ROUGHNESS = 0.8; }"""
+const SKALA_MODEL := 1.6
 var bahan := ShaderMaterial.new()
 var model: Node3D
+var rangka: Skeleton3D
 var debu := CPUParticles3D.new()
 var fase := 0.0
 var t := 0.0
@@ -34,18 +36,23 @@ var menyiram := false
 var angkat := 0.0       # ayunan tangan kanan saat memalu
 var bungkuk := 0.0      # badan membungkuk saat mengangkat / menaruh
 var sorak := 0.0        # sisa waktu lompat gembira
+var bersepeda := false
+var kayuh := 0.0
+
+func atur_naik(naik: bool):
+	bersepeda = naik
 
 func lompat_senang():
 	sorak = 0.9
 
 func _ready():
-	model = load("res://aset/karakter/Main_Character.glb").instantiate()
+	model = load("res://aset/karakter/remake/Raka_Pixel_Denim.glb").instantiate()
 	add_child(model)
 	bahan.shader = Shader.new()
 	bahan.shader.code = KODE
-	for m in model.find_children("*", "MeshInstance3D", true, false):
-		bahan.set_shader_parameter("tekstur", m.mesh.surface_get_material(0).albedo_texture)
-		m.material_override = bahan
+	for n in model.find_children("*", "Skeleton3D", true, false):
+		rangka = n
+		break
 	debu.emitting = false
 	debu.amount = 14
 	debu.lifetime = 0.5
@@ -77,17 +84,19 @@ func _process(delta):
 	var napas := sin(t * 2.5) * 0.012 * (1.0 - laju)
 	var regang := clampf(p.velocity.y * 0.012, -0.08, 0.12) if not lantai else -0.18 * pantul
 	var sy := 1.0 + napas + regang
-	model.scale = Vector3(2.0 - sy, sy, 2.0 - sy) * 1.12
-	model.position.y = 1.07 * sy + (absf(sin(fase)) * 0.12 * laju if lantai else 0.0)
+	model.scale = Vector3(2.0 - sy, sy, 2.0 - sy) * SKALA_MODEL
+	model.position.y = absf(sin(fase)) * 0.08 * laju if lantai else 0.0
 	model.rotation = Vector3(0.14 * laju, PI, sin(fase) * 0.05 * laju)
 	var sedang_duduk: bool = p.get_parent().duduk
 	bahan.set_shader_parameter("duduk", 1.0 if sedang_duduk else 0.0)
 	if sedang_duduk:
 		bahan.set_shader_parameter("udara", 0.0)
 		bahan.set_shader_parameter("kuat", 0.0)
-		model.scale = Vector3.ONE * 1.12
-		model.position.y = 0.84 if p.get_parent().lokasi == 1 else 1.07
+		model.scale = Vector3.ONE * SKALA_MODEL
+		model.position.y = -0.22 if p.get_parent().lokasi == 1 else 0.0
 		model.rotation = Vector3(0, PI, 0)
+	if bersepeda:
+		model.position.y = 0.38
 	bahan.set_shader_parameter("pegang", 1.0 if pegang else 0.0)
 	var ayunan := sin(t * 9.0) if menyapu else 0.0
 	bahan.set_shader_parameter("geser", -ayunan * 0.16)
@@ -96,6 +105,11 @@ func _process(delta):
 	if menyiram:   # sedikit membungkuk ke arah tanaman
 		model.rotation = Vector3(0.14, PI + sin(t * 3.0) * 0.07, 0)
 	bahan.set_shader_parameter("angkat", angkat)
+	preload("res://scripts/inti/animasi_remake.gd").pose(rangka, sin(kayuh) * 0.4 if bersepeda else sin(fase) * minf(laju, 1.0), "duduk" if sedang_duduk or bersepeda else "jalan", pegang or bersepeda)
+	if rangka and pegang:
+		var gerak_tangan := sin(t * 9.0) * 0.25 if menyapu else 0.0
+		preload("res://scripts/inti/animasi_remake.gd").putar(rangka, "upper_arm.R", Vector3(-0.9 - angkat + gerak_tangan, 0, 0))
+		preload("res://scripts/inti/animasi_remake.gd").putar(rangka, "upper_arm.L", Vector3(-0.9 - gerak_tangan, 0, 0))
 	if sorak > 0.0:   # dua lompatan kecil sambil mengangkat tangan
 		sorak = maxf(sorak - delta, 0.0)
 		var h := absf(sin(sorak / 0.9 * TAU))

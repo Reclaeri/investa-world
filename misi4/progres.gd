@@ -1,5 +1,5 @@
 extends RefCounted
-# Penyimpanan progres Misi 4 (The Lost Library) di user://misi4.cfg
+# State Misi 4 disimpan per jenjang; file lama tetap dibaca untuk migrasi.
 
 const BERKAS = "user://misi4.cfg"
 const AWAL = {"mulai": false, "puzzle": [], "halaman": [], "slot": [], "buku": false, "selesai": false,
@@ -18,7 +18,18 @@ static func baca(jenjang: int) -> Dictionary:
 		status = c.load(BERKAS)
 	if status == OK:
 		for k in AWAL:
-			hasil[k] = c.get_value("m4", k, hasil[k])
+			var nilai = c.get_value("m4", k, hasil[k])
+			if typeof(nilai) == typeof(AWAL[k]): hasil[k] = nilai
+	for k in ["puzzle", "halaman", "slot"]:
+		var valid := []
+		for i in hasil[k]:
+			if i is int and i >= 0 and i < 5 and not i in valid: valid.append(i)
+		hasil[k] = valid
+	for i in hasil.halaman:
+		if not i in hasil.puzzle: hasil.puzzle.append(i)
+	hasil.slot = hasil.slot.filter(func(i): return i in hasil.halaman)
+	if hasil.slot.size() == 5: hasil.buku = true
+	if hasil.hadiah: hasil.selesai = true
 	return hasil
 
 static func muat(dunia) -> void:
@@ -26,9 +37,11 @@ static func muat(dunia) -> void:
 		d = baca(dunia.jenjang).duplicate(true)
 		jenjang_aktif = dunia.jenjang
 
-static func simpan() -> void:
+static func simpan() -> bool:
 	var c := ConfigFile.new()
 	for k in d:
 		c.set_value("m4", k, d[k])
-	if c.save("user://misi4_%d.cfg" % jenjang_aktif) != OK:
+	var hasil := c.save("user://misi4_%d.cfg" % jenjang_aktif)
+	if hasil != OK:
 		push_warning("Progres The Lost Library tidak dapat disimpan")
+	return hasil == OK

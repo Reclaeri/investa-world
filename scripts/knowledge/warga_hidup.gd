@@ -17,6 +17,8 @@ var lengan := []
 var paha := []
 var betis := []
 var bicara: Label3D
+var cek_jarak := 0.0
+var jauh_kamera := false
 var rute := []      # untuk prosotan: [posisi, lama_detik, gaya, arah_hadap]
 
 # mesh dipakai bersama oleh semua warga (hemat memori dan draw call)
@@ -113,10 +115,15 @@ func _ready():
 
 func _process(delta: float):
 	waktu += delta
+	cek_jarak -= delta
+	if jauh_kamera and cek_jarak > 0.0:
+		return
 	var k := get_viewport().get_camera_3d()
 	if k == null:
 		return
 	var jarak := k.global_position.distance_to(global_position)
+	jauh_kamera = jarak > 90.0
+	cek_jarak = 0.25 if jauh_kamera else 0.0
 	if bicara:
 		bicara.visible = jarak < 16.0 and fmod(waktu, 7.0) < 2.5
 	if jarak < 75.0:

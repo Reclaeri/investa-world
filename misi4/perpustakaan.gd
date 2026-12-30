@@ -40,6 +40,12 @@ func _ready():
 	Progres.muat(self)
 	super._ready()
 	pemain.position = Vector3(0, 0, 12.5)
+	posisi_aman = pemain.position
+	pemain.reset_physics_interpolation()
+	# Semua wadah puzzle harus mencerminkan progres yang tersimpan.
+	for i in Progres.d.puzzle:
+		if wadah.has(i):
+			wadah[i].call(false)
 	pemain.collision_mask |= 2
 	var lengan: SpringArm3D = pivot.get_child(0)
 	lengan.spring_length = 9.0
@@ -264,7 +270,8 @@ func _grand_hall():
 	for x in [-0.14, 0.14]:  # kacamata
 		balok(Vector3(x, 1.95, 0.31), Vector3(0.2, 0.14, 0.04), Color("27324d"), false, lumo)
 	balok(Vector3(0, 1.72, 0.31), Vector3(0.36, 0.14, 0.08), Color.WHITE, false, lumo)  # kumis
-	papan("Professor Lumo", Vector3(0, 4.4, -2.4), Color("ffd66b"), 44)
+	preload("res://scripts/inti/model_warga.gd").pasang_aset(lumo, "res://aset/karakter/remake/Professor_Lumo_Pixel.glb", 1.2)
+	papan("Professor Lumo", Vector3(0, 2.7, -2.4), Color("ffd66b"), 44)
 	_aksi(Vector3(0, 0, 0), "Bicara dengan Professor Lumo", bicara_lumo)
 	# papan informasi
 	balok(Vector3(-6, 1.9, 0), Vector3(2.4, 1.7, 0.2), Color("1f6b4a"), true)
@@ -285,18 +292,30 @@ func _reading_room():
 		n.position = Vector3(-16.6, 0.1, [11.2, 7.5][i])
 		n.rotation.y = -PI / 2
 		add_child(n)
+		var model = preload("res://scripts/inti/model_warga.gd").pasang(n, i, 1.2, false)
+		for animasi in model.get_children():
+			if animasi.get_script() == preload("res://scripts/inti/animasi_remake.gd"):
+				animasi.mode = "duduk"
 	# 1: meja puzzle + laci
 	papan("Puzzle Gambar", Vector3(-19.5, 3.6, 11.25), Color.WHITE, 36)
 	_aksi(Vector3(-19.5, 0, 11.25), "Puzzle gambar hewan", _main_puzzle.bind(0))
 	var laci := balok(Vector3(-19.5, 1.45, 11.6), Vector3(1.4, 0.3, 0.8), Color("5d3a22"))
-	wadah[0] = func(): create_tween().tween_property(laci, "position:z", 12.7, 0.8)
+	wadah[0] = func(animasi: bool):
+		if animasi:
+			create_tween().tween_property(laci, "position:z", 12.7, 0.8)
+		else:
+			laci.position.z = 12.7
 	_tempat_halaman(0, Vector3(-19.5, 0, 14))
 	# 2: buku kata + rak geser
 	_aset("05_kumpulan_buku", Vector3(-13.5, 2.04, 11.25))
 	papan("Kata Hilang", Vector3(-13.5, 3.6, 11.25), Color.WHITE, 36)
 	_aksi(Vector3(-13.5, 0, 11.25), "Buku kata yang belum lengkap", _main_puzzle.bind(1))
 	var rak := _rak(Vector3(-23, 0, 15.4), PI)
-	wadah[1] = func(): create_tween().tween_property(rak, "position:x", -18.0, 1.2)
+	wadah[1] = func(animasi: bool):
+		if animasi:
+			create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_property(rak, "position:x", -18.0, 1.2)
+		else:
+			rak.position.x = -18.0
 	_tempat_halaman(1, Vector3(-23, 0, 13.6))
 	# 3: kartu cerita + lemari
 	for i in 4:
@@ -311,9 +330,12 @@ func _reading_room():
 		add_child(engsel)
 		balok(Vector3(0, 0, -s * 0.52), Vector3(0.1, 2.4, 1.04), Color("6b4128"), false, engsel)
 		daun.append([engsel, s])
-	wadah[2] = func():
+	wadah[2] = func(animasi: bool):
 		for x in daun:
-			create_tween().tween_property(x[0], "rotation:y", x[1] * 1.9, 0.9)
+			if animasi:
+				create_tween().tween_property(x[0], "rotation:y", x[1] * 1.9, 0.9)
+			else:
+				x[0].rotation.y = x[1] * 1.9
 	_tempat_halaman(2, Vector3(-22.4, 0, 9))
 	_periksa(Vector3(-10, 0, 14), "Buku Dongeng", "Dongeng sering mengajarkan kebaikan, seperti jujur dan suka menolong.")
 	# bonus eksplorasi: kunci emas tersembunyi di balik rak
@@ -341,9 +363,15 @@ func _science_room():
 	tutup.position = Vector3(22.5, 1.28, 15.35)
 	add_child(tutup)
 	balok(Vector3(0, 0, -0.6), Vector3(1.6, 0.14, 1.2), Color("7e4e2d"), false, tutup)
-	wadah[3] = func():
-		create_tween().tween_property(tutup, "rotation:x", 1.9, 0.9)
-		create_tween().tween_property(peti, "scale", Vector3(1.08, 1.0, 1.08), 0.3)
+	wadah[3] = func(animasi: bool):
+		# Hanya mesh yang diskalakan, bukan collider.
+		var visual := peti.get_child(0) as Node3D
+		if animasi:
+			create_tween().tween_property(tutup, "rotation:x", 1.9, 0.9)
+			create_tween().tween_property(visual, "scale", Vector3(1.08, 1.0, 1.08), 0.3)
+		else:
+			tutup.rotation.x = 1.9
+			visual.scale = Vector3(1.08, 1.0, 1.08)
 	_tempat_halaman(3, Vector3(19.5, 0, 14.4))
 	_periksa(Vector3(24, 0, 8), "Buku Sains", "Air bisa berbentuk cair, padat (es), dan gas (uap).")
 
@@ -396,7 +424,7 @@ func _secret_room():
 	pintu_rahasia = Node3D.new()
 	pintu_rahasia.position = Vector3(-1.6, 0, -9.6)
 	add_child(pintu_rahasia)
-	Aset.pasang(pintu_rahasia, "10_pintu_kayu", Vector3(1.6, 0, 0), 0.0, Vector3(2.35, 1.8, 1.2))
+	var visual_pintu := Aset.pasang(pintu_rahasia, "10_pintu_kayu", Vector3(1.6, 0, 0), 0.0, Vector3(2.35, 1.8, 1.2))
 	var badan := StaticBody3D.new()
 	var k := CollisionShape3D.new()
 	k.shape = BoxShape3D.new()
@@ -404,7 +432,7 @@ func _secret_room():
 	badan.position = Vector3(1.6, 2.4, 0)
 	badan.add_child(k)
 	pintu_rahasia.add_child(badan)
-	_bisa_direndahkan(pintu_rahasia, AABB(Vector3(-1.6, 0, -9.8), Vector3(3.2, 5, 0.4)))
+	_bisa_direndahkan(visual_pintu, AABB(Vector3(-1.6, 0, -9.8), Vector3(3.2, 5, 0.4)))
 	for i in 4:
 		var s := Sprite3D.new()
 		s.texture = Gambar.simbol(i)
@@ -432,10 +460,13 @@ func _secret_room():
 	_periksa(Vector3(5.5, 0, -12), "Buku Ajaib", "Pengetahuan yang dibagikan tidak akan berkurang, malah bertambah.")
 	_tempat_halaman(4, Vector3(0, 0, -11.8))
 
-func _buka_pintu_rahasia():
-	bunyi([110, 147, 196])
-	create_tween().tween_property(pintu_rahasia, "rotation:y", PI * 0.55, 1.4)
+func _buka_pintu_rahasia(animasi: bool):
 	pintu_rahasia.get_child(1).get_child(0).set_deferred("disabled", true)
+	if animasi:
+		bunyi([110, 147, 196])
+		create_tween().tween_property(pintu_rahasia, "rotation:y", PI * 0.55, 1.4)
+	else:
+		pintu_rahasia.rotation.y = PI * 0.55
 
 # Tembok di antara pemain dan kamera direndahkan agar ruangan tetap terlihat.
 func _rendahkan_penghalang():
@@ -451,16 +482,16 @@ func _rendahkan_penghalang():
 		x[0].scale.y = 0.2 if depan > 0.3 and depan < 11.0 and absf(v.cross(arah)) < 13.0 else 1.0
 
 func _aset(nama: String, pos: Vector3, hadap := 0.0, skala := Vector3.ONE, padat := Vector3.ZERO) -> Node3D:
+	var akar := Aset.pasang(self, nama, pos, hadap, skala)
 	if padat != Vector3.ZERO:
 		var badan := StaticBody3D.new()
 		var k := CollisionShape3D.new()
 		k.shape = BoxShape3D.new()
 		k.shape.size = padat
-		badan.position = pos + Vector3(0, padat.y / 2, 0)
-		badan.rotation.y = hadap
+		badan.position = Vector3(0, padat.y / 2, 0)
 		badan.add_child(k)
-		add_child(badan)
-	return Aset.pasang(self, nama, pos, hadap, skala)
+		akar.add_child(badan)
+	return akar
 
 func _rak(pos: Vector3, hadap := 0.0) -> Node3D:
 	return _aset("01_rak_buku", pos, hadap, Vector3(1, 0.9, 0.35), Vector3(2.4, 2.7, 1.1))
@@ -501,8 +532,7 @@ func ambil_halaman(i: int):
 		return
 	Progres.d.halaman.append(i)
 	xp += 20
-	Progres.simpan()
-	simpan_progres()
+	simpan_saat_ini()
 	bunyi([988, 1319, 1568])
 	var h: Node3D = halaman_dunia[i]
 	confetti(h.position - Vector3(0, 2, 0))
@@ -515,21 +545,24 @@ func ambil_halaman(i: int):
 	_segarkan()
 
 func _ambil_kunci():
+	if Progres.d.kunci:
+		return
 	Progres.d.kunci = true
-	Progres.simpan()
+	simpan_saat_ini()
 	bunyi([988, 1319])
 	kunci_dunia.queue_free()
 	pesan("Kamu menemukan kunci emas tersembunyi! Sepertinya cocok untuk sebuah peti.")
 
 func _buka_peti():
+	if Progres.d.peti:
+		return
 	if not Progres.d.kunci:
 		bunyi([220, 165])
 		pesan("Peti ini terkunci. Cari kuncinya di balik rak buku.")
 		return
 	Progres.d.peti = true
 	koin += 50
-	Progres.simpan()
-	simpan_progres()
+	simpan_saat_ini()
 	bunyi([523, 659, 784])
 	confetti(Vector3(10, 0, -2.5))
 	pesan("Harta eksplorasi: +50 Koin!")
@@ -544,13 +577,13 @@ func _main_puzzle(i: int):
 		puzzle.buka(i)
 
 func puzzle_selesai(i: int):
-	if i in Progres.d.puzzle:
+	if i < 0 or i >= 5 or not Progres.d.mulai or i in Progres.d.puzzle:
 		return
 	Progres.d.puzzle.append(i)
-	Progres.simpan()
+	simpan_saat_ini()
 	bunyi([523, 659, 784, 1047])
 	confetti(pemain.position)
-	wadah[i].call()
+	wadah[i].call(true)
 	if halaman_dunia.has(i):
 		halaman_dunia[i].visible = true
 	pesan("Berhasil! %s" % ("Pintu rahasia terbuka!" if i == 4 else "Ambil halamannya."))
@@ -596,7 +629,7 @@ func _buka_cerita(n: int):
 
 func _terima_misi():
 	Progres.d.mulai = true
-	Progres.simpan()
+	simpan_saat_ini()
 	_segarkan()
 	_lumo("Terima kasih! Ini daftar halaman yang hilang. Kamu bisa membukanya lagi lewat tombol Koleksi.", [["Lihat daftar", buka_koleksi]])
 
@@ -611,15 +644,15 @@ func _meja_restorasi():
 		puzzle.restorasi()
 
 func pasang_halaman(i: int) -> void:
-	if not i in Progres.d.slot:
+	if i in Progres.d.halaman and not i in Progres.d.slot:
 		Progres.d.slot.append(i)
-		Progres.simpan()
+		simpan_saat_ini()
 
 func buku_utuh():
 	if Progres.d.buku or Progres.d.slot.size() < 5:
 		return
 	Progres.d.buku = true
-	Progres.simpan()
+	simpan_saat_ini()
 	bunyi([392, 523, 659, 784, 1047])
 	_efek_buku()
 	pesan("Buku berhasil diperbaiki! Kembali ke Professor Lumo.")
@@ -642,6 +675,8 @@ func _efek_buku():
 	create_tween().tween_property(o, "light_energy", 3.0, 1.2).from(0.0)
 
 func _selesaikan_misi():
+	if not Progres.d.buku:
+		return
 	Progres.d.selesai = true
 	var baru: bool = not Progres.d.hadiah
 	if baru:
@@ -649,8 +684,7 @@ func _selesaikan_misi():
 		xp += 500
 		koin += 250
 		bintang += 1
-	Progres.simpan()
-	simpan_progres()
+	simpan_saat_ini()
 	bunyi([523, 659, 784, 1047, 784, 1047])
 	for x in [-3, 0, 3]:
 		confetti(pemain.position + Vector3(x, 0, 0))
@@ -675,14 +709,14 @@ func _ui_misi():
 	kabar.add_theme_stylebox_override("normal", latar)
 	kabar.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	kabar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	kabar.offset_left = 340
+	kabar.offset_left = 500  # di kanan tombol dan daftar misi
 	kabar.offset_right = -40
 	kabar.offset_top = 56
 	kabar.hide()
 
 func pesan(teks: String):
 	kabar.text = teks
-	kabar.reset_size()
+	kabar.offset_bottom = kabar.offset_top  # tinggi dihitung ulang, lebar tetap
 	kabar.show()
 	kabar_sisa = 4.0
 
@@ -743,13 +777,15 @@ func _unhandled_input(e):
 	super._unhandled_input(e)
 
 func _physics_process(delta):
+	if is_instance_valid(lumo):
+		preload("res://scripts/inti/model_warga.gd").hadap_pemain(lumo, pemain, delta)
 	dekat = -1
 	var jarak := 2.8
 	for i in aksi.size():
 		var a: Array = aksi[i]
 		if a[3].is_valid() and not a[3].call():
 			continue
-		var j := Vector2(pemain.position.x - a[0].x, pemain.position.z - a[0].z).length()
+		var j := pemain.position.distance_to(a[0])
 		if j < jarak:
 			jarak = j
 			dekat = i
@@ -768,6 +804,11 @@ func _process(delta):
 		kabar.hide()
 
 # ---------- Keluar: pintu terbuka, kembali ke dunia yang masih tersimpan ----------
+func simpan_saat_ini() -> bool:
+	var perpustakaan_tersimpan: bool = Progres.simpan()
+	var global_tersimpan: bool = super.simpan_saat_ini()
+	return perpustakaan_tersimpan and global_tersimpan
+
 func keluar_ke_menu():
 	if Pintu.luar:
 		Pintu.luar.free()
@@ -777,8 +818,13 @@ func keluar_ke_menu():
 func pindah(i: int):
 	if terkunci:
 		return
+	simpan_saat_ini()
 	var luar = Pintu.luar
 	if i != 1 or luar == null:
+		if not simpan_saat_ini():
+			buka_panel("Progres belum berhasil disimpan. Periksa penyimpanan lalu coba lagi.")
+			tombol(panel, "Kembali", tutup_panel)
+			return
 		if luar:
 			luar.free()
 			Pintu.luar = null

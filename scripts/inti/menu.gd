@@ -493,13 +493,8 @@ func mulai(i: int):
 	Dunia.jenjang = i
 	Dunia.muat_progres()
 	Dunia.sudah_pilih = true
-	var tujuan_akhir = tujuan
+	var tujuan_akhir = "res://scenes/main.tscn"
 	var melanjutkan = Dunia.area_terkunci > 0
-	if Dunia.area_terkunci == 0 and tujuan == "res://scenes/knowledge.tscn":
-		Dunia.area_terkunci = 1
-		Dunia.simpan_progres()
-	if Dunia.area_terkunci > 0:
-		tujuan_akhir = "res://scenes/%s.tscn" % Dunia.SCENE[Dunia.area_terkunci]
 	Dunia.prolog_baru = not melanjutkan
 	# Lepas atlas menu sebelum Godot memuat model 3D.
 	var penutup = ColorRect.new()

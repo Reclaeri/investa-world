@@ -112,6 +112,9 @@ func boleh_rumput(p: Vector2) -> bool:
 func warna_tanah(x: float, z: float, h: float) -> Color:
 	return super.warna_tanah(x, z, h).darkened(0.22)
 
+func ruang_kosong_rumput_detail(_p: Vector2) -> bool:
+	return false
+
 func rumput():
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -143,7 +146,8 @@ void fragment(){ ALBEDO = pow(COLOR.rgb, vec3(2.2)); NORMAL = normalize((VIEW_MA
 				var gz := cz + 22.5 + z
 				if boleh_rumput(Vector2(gx, gz)):
 					var basis := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.7, 1.3))
-					daftar.append(Transform3D(basis, Vector3(x, tinggi(gx, gz) - 0.03, z)))
+					if not area_jelajah(Vector2(gx, gz)) and not ruang_kosong_rumput_detail(Vector2(gx, gz)):
+						daftar.append(Transform3D(basis, Vector3(x, tinggi(gx, gz) - 0.03, z)))
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.mesh = helai

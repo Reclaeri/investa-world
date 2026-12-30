@@ -1,4 +1,7 @@
 extends Node3D
+const AktivitasProgres = preload("res://scripts/knowledge/aktivitas_progres.gd")
+const KurirData = preload("res://scripts/knowledge/misi_paket.gd")
+const CelenganData = preload("res://scripts/knowledge/celengan.gd")
 # Investakidz World: Main Plaza + 4 area misi, soal mengikuti jenjang pemain.
 
 const PULAU_ILMU = "res://scripts/knowledge/kota_baru.gd"
@@ -58,6 +61,13 @@ static var area_terkunci := 0
 
 static func muat_progres():
 	var cfg = ConfigFile.new()
+	AktivitasProgres.reset()
+	CelenganData.tabungan = 0
+	CelenganData.target = -1
+	CelenganData.punya = {}
+	KurirData.sudah_hadiah = false
+	KurirData.daftar_aktif = []
+	KurirData.daftar_terakhir = []
 	selesai = {}
 	koin_diambil = {}
 	soal_tersimpan = {}
@@ -73,8 +83,19 @@ static func muat_progres():
 		xp = cfg.get_value("global", "xp", 0)
 		koin = cfg.get_value("global", "koin", 0)
 		bintang = cfg.get_value("global", "bintang", 0)
+		AktivitasProgres.muat(cfg)
+		CelenganData.tabungan = maxi(0, int(cfg.get_value("celengan", "tabungan", 0)))
+		CelenganData.target = clampi(int(cfg.get_value("celengan", "target", -1)), -1, 2)
+		var barang = cfg.get_value("celengan", "punya", {})
+		CelenganData.punya = barang if barang is Dictionary else {}
+		KurirData.sudah_hadiah = bool(cfg.get_value("kurir", "sudah_hadiah", false))
+		KurirData.daftar_aktif = KurirData.validasi_daftar(cfg.get_value("kurir", "aktif", []))
+		KurirData.daftar_terakhir = KurirData.validasi_daftar(cfg.get_value("kurir", "terakhir", []))
+	if area_terkunci > 0 and misi_area_selesai(area_terkunci):
+		area_terkunci = 0
+		simpan_progres()
 
-static func simpan_progres():
+static func simpan_progres() -> bool:
 	var cfg = ConfigFile.new()
 	cfg.set_value("global", "selesai", selesai)
 	cfg.set_value("global", "koin_diambil", koin_diambil)
@@ -83,8 +104,17 @@ static func simpan_progres():
 	cfg.set_value("global", "xp", xp)
 	cfg.set_value("global", "koin", koin)
 	cfg.set_value("global", "bintang", bintang)
-	if cfg.save("user://progres_%d.cfg" % jenjang) != OK:
+	cfg.set_value("aktivitas", "tuntas", AktivitasProgres.tuntas.duplicate())
+	cfg.set_value("celengan", "tabungan", CelenganData.tabungan)
+	cfg.set_value("celengan", "target", CelenganData.target)
+	cfg.set_value("celengan", "punya", CelenganData.punya.duplicate())
+	cfg.set_value("kurir", "sudah_hadiah", KurirData.sudah_hadiah)
+	cfg.set_value("kurir", "aktif", KurirData.daftar_aktif.duplicate())
+	cfg.set_value("kurir", "terakhir", KurirData.daftar_terakhir.duplicate())
+	var hasil := cfg.save("user://progres_%d.cfg" % jenjang)
+	if hasil != OK:
 		push_warning("Progres tidak dapat disimpan")
+	return hasil == OK
 
 var balok_jawab: Array = []
 var misi_a := 0
@@ -93,6 +123,14 @@ var koin_dunia: Array = []
 var portal := {}
 var portal_ditolak := -1
 var peta_control: Control
+var kurir_aktif: Node
+var aktivitas_knowledge: Node
+var jelajah_knowledge: Node
+var celengan_knowledge: Node
+var sepeda: Node3D
+var laju := 10.0
+var posisi_aman := MUNCUL
+var jeda_posisi_aman := 0.0
 var panah_quest: Node3D
 var t := 0.0
 var spanduk: Label
@@ -154,11 +192,41 @@ func _ready():
 	bangun_dunia()
 	buat_pemain()
 	buat_ui()
+	if lokasi == 1 and not scene_file_path.ends_with("perpustakaan.tscn"):
+		load("res://misi4/progres.gd").muat(self)
+		kurir_aktif = KurirData.new()
+		kurir_aktif.name = "KurirKnowledge"
+		add_child(kurir_aktif)
+		jelajah_knowledge = preload("res://scripts/knowledge/jelajah_knowledge.gd").new()
+		jelajah_knowledge.name = "JelajahKnowledge"
+		add_child(jelajah_knowledge)
+		aktivitas_knowledge = preload("res://scripts/knowledge/aktivitas_knowledge.gd").new()
+		aktivitas_knowledge.name = "AktivitasKnowledge"
+		add_child(aktivitas_knowledge)
+		var detail_kawasan = preload("res://scripts/knowledge/detail_kawasan.gd").new()
+		detail_kawasan.name = "DetailKawasan"
+		add_child(detail_kawasan)
+		celengan_knowledge = CelenganData.new()
+		celengan_knowledge.kurir = kurir_aktif
+		add_child(celengan_knowledge)
 	if lokasi <= 1:
 		var d = preload("res://scripts/inti/duduk.gd").new()
 		add_child(d)
 	suara = AudioStreamPlayer.new()
 	add_child(suara)
+	if lokasi == 4:
+		var alunan = load("res://aset/musik/nature.wav")
+		if alunan is AudioStreamWAV:
+			alunan = alunan.duplicate()
+			alunan.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			alunan.loop_begin = 0
+			alunan.loop_end = int(alunan.get_length() * alunan.mix_rate)
+			var bgm = AudioStreamPlayer.new()
+			bgm.name = "MusikNature"
+			bgm.stream = alunan
+			bgm.volume_db = -12.0
+			add_child(bgm)
+			bgm.play()
 	if sudah_pilih:
 		terkunci = false
 		if prolog_baru:
@@ -190,7 +258,10 @@ func gerbang(p: Vector3, tujuan: int, teks: String, putar := 0.0):
 	tirai.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	tirai.material_override.albedo_color.a = 0.5
 	Lobi.partikel(g, Vector3(0, 0.3, 0), warna.lightened(0.4), 60, 2.5, Vector3(0, 0.8, 0), 1.5, 15.0, 0.1, Vector3(2.4, 0.2, 0.3))
-	papan(teks, p + Vector3(0, 8, 0), Color.WHITE, 64)
+	var tulisan_portal := teks
+	if lokasi == 0 and tujuan > 0 and area_terkunci > 0 and tujuan != area_terkunci:
+		tulisan_portal += "\n(Terkunci)"
+	papan(tulisan_portal, p + Vector3(0, 8, 0), Color.WHITE, 64)
 	portal[tujuan] = p
 
 func bangun_dunia():
@@ -237,16 +308,13 @@ func bangun_dunia():
 				gedung(Vector3(x, 0, -20), 6, tema)
 		papan(AREA[lokasi][0], Vector3(0, 13 if lokasi > 1 else 19, -18), tema)
 		var n = Node3D.new()
-		var model_guru = load("res://aset/karakter/Guru_3D.glb").instantiate()
-		model_guru.scale = Vector3.ONE * 1.18
-		n.add_child(model_guru)
 		n.position = Vector3(3, 0, -3)
 		n.rotation.y = PI
-		if lokasi == 1:
-			n.scale = Vector3.ONE * 1.5
 		add_child(n)
+		preload("res://scripts/inti/model_warga.gd").pasang_aset(n, "res://aset/karakter/Guru_3D.glb", 1.2)
+		n.name = "GuruMisi"
 		npc[lokasi] = n.position
-		papan("Kak Guru (misi)", n.position + Vector3(0, 3.8 if lokasi == 1 else 2.7, 0), Color.WHITE, 48)
+		papan("Kak Guru (misi)", n.position + Vector3(0, 2.7, 0), Color.WHITE, 48)
 		gerbang(Vector3(0, 0, 28), 0, "Kembali ke Lobby")
 	for i in 12:
 		var id = "%d-%d" % [lokasi, i]
@@ -319,17 +387,17 @@ func buat_pemain():
 	pemain.floor_snap_length = 0.25
 	var c = CollisionShape3D.new()
 	c.shape = CapsuleShape3D.new()
-	c.shape.height = 1.8
-	c.position.y = 0.9
+	c.shape.height = 2.0
+	c.position.y = 1.0
 	pemain.add_child(c)
 	badan = Hero.new()
 	pemain.add_child(badan)
 	if lokasi == 1:   # ukuran karakter mengikuti skala pulau
 		badan.scale = Vector3.ONE * 1.5
 		badan.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		c.shape.height = 3.0
+		c.shape.height = 3.2
 		c.shape.radius = 0.65
-		c.position.y = 1.5
+		c.position.y = 1.6
 	pemain.position = MUNCUL + Vector3(0, 0.3, 0)
 	add_child(pemain)
 	pivot = Node3D.new()
@@ -380,6 +448,7 @@ func buat_ui():
 	add_child(jeda)
 	tombol(baris, "☰  Menu", jeda.buka)
 	var aksi = HBoxContainer.new()
+	aksi.name = "NavigasiAtas"
 	aksi.position = Vector2(16, 282 if lokasi in [2, 4] else 58)
 	ui.add_child(aksi)
 	if lokasi != 0:
@@ -438,6 +507,9 @@ func buat_ui():
 	kotak.add_child(panel)
 	kotak.hide()
 
+func sedang_mengantar() -> bool:
+	return is_instance_valid(kurir_aktif) and kurir_aktif.sibuk
+
 func buka_panel(judul: String):
 	terkunci = true
 	for c in panel.get_children():
@@ -485,14 +557,24 @@ func awalan_pulau():
 func layar_penuh():
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
-func boleh_keluar() -> bool:
-	if lokasi == 0:
+static func misi_area_selesai(area: int) -> bool:
+	if area == 0:
 		return true
-	if not selesai.has(lokasi):
+	if not selesai.has(area):
 		return false
-	if lokasi == 1:
+	if area == 1:
 		return bool(load("res://misi4/progres.gd").baca(jenjang).get("selesai", false))
 	return true
+
+func boleh_keluar() -> bool:
+	return misi_area_selesai(lokasi)
+
+func simpan_saat_ini() -> bool:
+	var lokal := true
+	if has_method("simpan"):
+		lokal = bool(call("simpan"))
+	var global_berhasil := simpan_progres()
+	return lokal and global_berhasil
 
 func keluar_ke_menu():
 	get_tree().change_scene_to_file("res://scenes/menu.tscn")
@@ -548,6 +630,11 @@ func buka_detail_quest(q: Dictionary):
 func konfirmasi_portal(i: int):
 	if terkunci:
 		return
+	if lokasi == 0 and i > 0 and area_terkunci > 0 and i != area_terkunci:
+		portal_ditolak = i
+		buka_panel("Portal ini masih terkunci. Selesaikan misi di %s dulu, ya!" % AREA[area_terkunci][0])
+		tombol(panel, "Mengerti", tutup_panel)
+		return
 	terkunci = true
 	var dialog = load("res://scripts/inti/portal_dialog.gd").new()
 	dialog.name = "PortalDialog"
@@ -587,7 +674,16 @@ func tujuan_quest() -> Vector3:
 	return npc.get(lokasi, Vector3.INF)
 
 func posisi_interaksi() -> Vector3:
-	return npc.get(area_npc(), Vector3.INF)
+	var a := area_npc()
+	if a == 101:
+		return KurirData.KURIR if kurir_aktif.antrean.is_empty() else kurir_aktif.rumah[kurir_aktif.rumah_dekat()].depan
+	if a == 102:
+		return aktivitas_knowledge.petugas[aktivitas_knowledge.dekat()].global_position
+	if a == 103:
+		return preload("res://scripts/knowledge/jelajah_data.gd").POS[jelajah_knowledge.pos_dekat()].p
+	if a == 104: return CelenganData.TEMPAT
+	if a == 105: return sepeda.global_position
+	return npc.get(a, Vector3.INF)
 
 func teks_interaksi() -> String:
 	return "Sentuh untuk interaksi" if DisplayServer.is_touchscreen_available() else "E   Tekan E untuk interaksi"
@@ -630,16 +726,31 @@ func perbarui_panah():
 		panah_quest.rotation.y = atan2(-arah.x, -arah.z)
 
 func pindah(i: int):
-	if i == 0 and lokasi > 0 and not boleh_keluar():
-		return
 	if terkunci:
 		return
+	if lokasi == 0 and i > 0 and area_terkunci > 0 and i != area_terkunci:
+		return
 	if lokasi == 0 and i > 0:
+		var sebelumnya := area_terkunci
 		area_terkunci = i
-		simpan_progres()
+		if not simpan_progres():
+			area_terkunci = sebelumnya
+			buka_panel("Progres belum berhasil disimpan. Periksa penyimpanan lalu coba lagi.")
+			tombol(panel, "Kembali", tutup_panel)
+			return
 	elif lokasi > 0 and i == 0:
-		area_terkunci = 0
-		simpan_progres()
+		if not simpan_saat_ini():
+			buka_panel("Progres belum berhasil disimpan. Periksa penyimpanan lalu coba lagi.")
+			tombol(panel, "Kembali", tutup_panel)
+			return
+		if boleh_keluar():
+			var sebelumnya := area_terkunci
+			area_terkunci = 0
+			if not simpan_progres():
+				area_terkunci = sebelumnya
+				buka_panel("Progres belum berhasil disimpan. Periksa penyimpanan lalu coba lagi.")
+				tombol(panel, "Kembali", tutup_panel)
+				return
 	terkunci = true
 	var lapis = CanvasLayer.new()
 	lapis.layer = 10
@@ -664,13 +775,29 @@ func pindah(i: int):
 	tw.tween_callback(lapis.queue_free)
 
 func area_npc() -> int:
+	if lokasi == 1 and not terkunci:
+		if is_instance_valid(sepeda) and sepeda.dinaiki and sepeda.boleh(): return 105
+		if is_instance_valid(aktivitas_knowledge) and aktivitas_knowledge.bisa() and not aktivitas_dekat().is_empty(): return 102
+		if is_instance_valid(kurir_aktif) and is_instance_valid(kurir_aktif.tombol) and kurir_aktif.boleh():
+			if (kurir_aktif.antrean.is_empty() and pemain.position.distance_to(KurirData.KURIR) < 3.5) or (not kurir_aktif.antrean.is_empty() and kurir_aktif.rumah_dekat() >= 0): return 101
+		if is_instance_valid(jelajah_knowledge) and jelajah_knowledge.bisa() and jelajah_knowledge.pos_dekat() >= 0: return 103
+		if is_instance_valid(celengan_knowledge) and celengan_knowledge.dekat(): return 104
+		if is_instance_valid(sepeda) and sepeda.boleh(): return 105
 	for i in npc:
 		if pemain.position.distance_to(npc[i]) < 3.5:
 			return i
 	return 0
 
+func aktivitas_dekat() -> String:
+	return aktivitas_knowledge.dekat() if is_instance_valid(aktivitas_knowledge) else ""
+
 func buka_misi():
 	var a = area_npc()
+	if a == 101: kurir_aktif.aksi(); return
+	if a == 102: aktivitas_knowledge.buka_npc(); return
+	if a == 103: jelajah_knowledge.buka_terdekat(); return
+	if a == 104: celengan_knowledge.buka(); return
+	if a == 105: sepeda.ganti(); return
 	if a and not terkunci:
 		soal(a, int(soal_tersimpan.get(a, 0)))
 
@@ -785,6 +912,7 @@ func _unhandled_input(e):
 	if e is InputEventMouseMotion and not terkunci and (e.button_mask & MOUSE_BUTTON_MASK_RIGHT):
 		pivot.rotation.y -= e.relative.x * 0.005
 		miringkan(-e.relative.y * 0.005)
+		if is_instance_valid(sepeda): sepeda.jeda_kamera = 1.5
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_E and not duduk:
 		buka_misi()
 	if e is InputEventKey and e.pressed and e.physical_keycode == KEY_F11:
@@ -797,9 +925,12 @@ func tekan(a: Key, b: Key, s: String) -> float:
 	return float(Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b) or sentuh[s].is_pressed())
 
 func gerak_medan(arah: Vector3, _delta: float) -> Vector3:
-	return arah * 10.0
+	return arah * laju
 
 func _physics_process(delta):
+	var guru_misi := get_node_or_null("GuruMisi") as Node3D
+	if guru_misi:
+		preload("res://scripts/inti/model_warga.gd").hadap_pemain(guru_misi, pemain, delta)
 	pivot.position = pemain.position + Vector3(0, 2.4 if lokasi == 1 else 1.5, 0)
 	perbarui_panah()
 	if not terkunci:
@@ -809,25 +940,42 @@ func _physics_process(delta):
 	perbarui_interaksi(dekat)
 	petunjuk.text = "" if terkunci or dekat else "WASD gerak, Spasi lompat, panah / klik kanan untuk kamera, scroll untuk zoom"
 	var arah = Vector3.ZERO
+	var input_gerak := Vector2.ZERO
 	if not terkunci:
-		pivot.rotation.y += (tekan(KEY_LEFT, KEY_LEFT, "putar_kiri") - tekan(KEY_RIGHT, KEY_RIGHT, "putar_kanan")) * 2 * delta
-		var input = Vector2(tekan(KEY_D, KEY_D, "kanan") - tekan(KEY_A, KEY_A, "kiri"),
+		var putar := tekan(KEY_LEFT, KEY_LEFT, "putar_kiri") - tekan(KEY_RIGHT, KEY_RIGHT, "putar_kanan")
+		pivot.rotation.y += putar * 2 * delta
+		if putar != 0.0 and is_instance_valid(sepeda): sepeda.jeda_kamera = 1.5
+		input_gerak = Vector2(tekan(KEY_D, KEY_D, "kanan") - tekan(KEY_A, KEY_A, "kiri"),
 			tekan(KEY_S, KEY_S, "mundur") - tekan(KEY_W, KEY_W, "maju")).normalized()
-		arah = Vector3(input.x, 0, input.y).rotated(Vector3.UP, pivot.rotation.y)
+		arah = Vector3(input_gerak.x, 0, input_gerak.y).rotated(Vector3.UP, pivot.rotation.y)
 	var gerak = gerak_medan(arah, delta)
 	pemain.floor_constant_speed = not badan.di_air
 	pemain.velocity.x = gerak.x
 	pemain.velocity.z = gerak.z
+	var naik_sepeda: bool = is_instance_valid(sepeda) and sepeda.dinaiki
+	if naik_sepeda:
+		sepeda.gerak(delta, input_gerak)
+		arah = Vector3.ZERO
 	pemain.velocity.y -= 25 * delta
-	if not terkunci and not badan.di_air and pemain.is_on_floor() and Input.is_physical_key_pressed(KEY_SPACE):
+	if not naik_sepeda and not terkunci and not badan.di_air and pemain.is_on_floor() and Input.is_physical_key_pressed(KEY_SPACE):
 		pemain.velocity.y = 10
 	if duduk:
 		pemain.velocity = Vector3.ZERO
 	else:
 		pemain.move_and_slide()
-	if pemain.position.y < -15:
-		pemain.position = MUNCUL + Vector3.UP
+	var batas_jatuh := -2.0 if lokasi == 1 else -15.0
+	if pemain.position.y < batas_jatuh:
+		pemain.position = posisi_aman + Vector3.UP * 0.15 if lokasi == 1 else MUNCUL + Vector3.UP
 		pemain.velocity = Vector3.ZERO
+		pemain.reset_physics_interpolation()
+		if is_instance_valid(sepeda) and sepeda.dinaiki:
+			sepeda.kecepatan = 0.0
+			sepeda.belok = 0.0
+	elif lokasi == 1 and not terkunci and pemain.is_on_floor() and pemain.position.y >= -0.8:
+		jeda_posisi_aman += delta
+		if jeda_posisi_aman >= 1.5:
+			posisi_aman = pemain.position
+			jeda_posisi_aman = 0.0
 	t += delta
 	for c in koin_dunia.duplicate():
 		c.rotate_y(delta * 3)

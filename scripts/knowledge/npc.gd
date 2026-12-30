@@ -8,12 +8,25 @@ var jam_hidup := 0.0
 var kaki := []
 var tangan := []
 var sapa: Label3D
+var cek_jarak := 0.0
+var jauh_kamera := false
 
 func _ready():
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 func _process(delta: float):
 	jam_hidup += delta
+	# NPC di luar visibility range tidak perlu memperbarui sendi setiap frame.
+	# Fase berjalan tetap maju agar kembali alami ketika kamera mendekat.
+	cek_jarak -= delta
+	if cek_jarak <= 0.0:
+		var kamera := get_viewport().get_camera_3d()
+		jauh_kamera = kamera != null and global_position.distance_squared_to(kamera.global_position) > 125.0 * 125.0
+		cek_jarak = 0.25 if jauh_kamera else 0.1
+	if jauh_kamera:
+		waktu += delta
+		sapa.visible = false
+		return
 	var pemain = get_parent().get("pemain")
 	var menyapa: bool = pemain != null and pemain.global_position.distance_to(global_position) < 4.0
 	if menyapa:

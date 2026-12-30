@@ -13,6 +13,9 @@ const DINDING = [Color("f6e3c1"), Color("ffc9b5"), Color("cde8b5"), Color("c6dcf
 const GENTENG = [Color("3f7fd6"), Color("e0604c"), Color("3fa58a"), Color("8a63c9"), Color("e8912f")]
 var nomor := 0
 
+func area_jelajah(_p: Vector2) -> bool:
+	return false
+
 func dalam_air(_x: float, _z: float) -> bool:
 	return false
 
@@ -136,7 +139,7 @@ func pulau():
 	for i in 1500:
 		var x := r.randf_range(-305, 305)
 		var z := r.randf_range(-305, 305)
-		if jarak_datar(Vector2(x, z)) < 8 or dalam_air(x, z):
+		if jarak_datar(Vector2(x, z)) < 8 or dalam_air(x, z) or area_jelajah(Vector2(x, z)):
 			continue
 		var p := Vector3(x, tinggi(x, z), z)
 		if i % 6 == 0:

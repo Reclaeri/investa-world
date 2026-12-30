@@ -73,6 +73,8 @@ func alam():
 	for i in 650:
 		var p := titik(7.0)
 		var s := acakan.randf_range(0.8, 1.6)
+		if area_jelajah(Vector2(p.x, p.z)):
+			continue
 		var basis := Basis().scaled(Vector3.ONE * s)
 		batang.append(Transform3D(basis, p + Vector3(0, 4 * s, 0)))
 		for k in 4:
@@ -91,10 +93,13 @@ func alam():
 	var tudung := []
 	for i in 260:
 		var p := titik(3.0)
-		batu.append(Transform3D(Basis(Vector3.UP, i).scaled(Vector3(1.3, 0.7, 1.0) * acakan.randf_range(0.4, 1.3)), p))
+		var ukuran_batu := acakan.randf_range(0.4, 1.3)
+		if not area_jelajah(Vector2(p.x, p.z)):
+			batu.append(Transform3D(Basis(Vector3.UP, i).scaled(Vector3(1.3, 0.7, 1.0) * ukuran_batu), p))
 		var q := titik(3.0)
-		tangkai.append(Transform3D(Basis(), q + Vector3(0, 0.25, 0)))
-		tudung.append(Transform3D(Basis(), q + Vector3(0, 0.6, 0)))
+		if not area_jelajah(Vector2(q.x, q.z)):
+			tangkai.append(Transform3D(Basis(), q + Vector3(0, 0.25, 0)))
+			tudung.append(Transform3D(Basis(), q + Vector3(0, 0.6, 0)))
 	var bulat := SphereMesh.new()
 	bulat.radial_segments = 8
 	bulat.rings = 4
@@ -134,7 +139,8 @@ func npc(p: Vector3, nama: String, ucapan: String, baju: Color, arah: Vector3):
 	n.sapa.font_size = 40
 	n.sapa.outline_size = 12
 	n.add_child(n.sapa)
-	preload("res://scripts/inti/model_warga.gd").pasang(n, hash(nama), 1.38)
+	var model_warga = preload("res://scripts/inti/model_warga.gd")
+	model_warga.pasang_nanti(n, model_warga.MODEL[posmod(hash(nama), model_warga.MODEL.size())], "jalan", true)
 	for mesh in n.find_children("*", "MeshInstance3D", true, false):
 		if not mesh.visible:
 			mesh.queue_free()

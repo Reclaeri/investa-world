@@ -4,6 +4,8 @@ extends "res://scripts/knowledge/syahdu.gd"
 const KOTAK_KOTA = [Rect2(118, -50, 82, 100), Rect2(-200, -50, 82, 100)]
 const GedungModel = preload("res://scripts/knowledge/gedung_model.gd")
 const Interior = preload("res://scripts/knowledge/interior.gd")
+const AktivitasData = preload("res://scripts/knowledge/aktivitas_data.gd")
+const DetailLayout = preload("res://scripts/knowledge/detail_kawasan_data.gd")
 
 # atap pelana bertekstur; ujung segitiganya menghadap sumbu x (depan bangunan)
 func atap_gedung(induk: Node3D, tengah: Vector3, lebar_z: float, panjang_x: float, naik: float, genteng_c: Color, dinding_c: Color):
@@ -71,6 +73,32 @@ func ruang(s: int, z: float, jenis: int):
 	node.dinding.append([depan_d, Vector3(-s, 0, 0), pusat + Vector3(-s * 5.0, 0, 0)])
 	atap_gedung(node.atap, pusat + Vector3(0, 6.35, 0), 16.4, 11.4, 3.8, GENTENG[jenis % GENTENG.size()], dinding_c)
 	Optimasi.gabung(node.atap, 0, 0.0)
+	# Marker ringan di ruang asli; tidak menambah mesh, collider, NPC atau lampu.
+	for id in AktivitasData.ID_EDUKASI:
+		var d: Dictionary = AktivitasData.DATA[id]
+		if d.ruang != jenis:
+			continue
+		var stasiun := Node3D.new()
+		stasiun.name = "Stasiun_" + id
+		stasiun.position = d.anchor
+		stasiun.set_meta("aktivitas_id", id)
+		var label := Label3D.new()
+		label.name = "Sapa"
+		label.position.y = 2.8
+		label.font_size = 42
+		label.outline_size = 12
+		label.pixel_size = 0.007
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.modulate = Color("ffe6a6")
+		label.visibility_range_end = 28.0
+		stasiun.add_child(label)
+		w.add_child(stasiun)
+
+func ruang_kosong_rumput_detail(p: Vector2) -> bool:
+	return DetailLayout.ruang_kosong_rumput(p)
+
+func area_jelajah(p: Vector2) -> bool:
+	return preload("res://scripts/knowledge/jelajah_data.gd").lahan(p)
 
 func di_kota(p: Vector2, lebih: float) -> bool:
 	return KOTAK_KOTA.any(func(k): return k.grow(lebih).has_point(p))
@@ -161,7 +189,10 @@ func bangunan_masuk(p: Vector3, depan: float, nama: String, cat_d: Color, jenis:
 	var awal := w.get_child_count()
 	npc(Vector3(p.x - depan * 1.0, 0, p.z - 1), ["Pak Arif", "Kak Maya", "Bu Tini", "Profesor Ayu"][jenis],
 		["Selamat datang di kantor!", "Yuk mulai menabung.", "Silakan berbelanja.", "Lihat koleksi kami."][jenis], BUKU[jenis], Vector3.BACK)
-	w.get_child(awal).jauh = 1.0
+	var petugas = w.get_child(awal)
+	petugas.jauh = 1.0
+	# Reuse NPC yang sudah berada dalam bangunan. Tidak menambah NPC atau collider.
+	petugas.set_meta("aktivitas_id", AktivitasData.ID_KOTA[jenis])
 
 func pusat_kota():
 	var r := RandomNumberGenerator.new()
@@ -286,8 +317,13 @@ func warga_baru(induk: Node, p: Vector3, hadap: float, gaya: String, skala := 1.
 	n.position = p
 	n.rotation.y = hadap
 	induk.add_child(n)
-	if skala >= 1.3 and gaya in ["ngobrol", "tari"]:
-		preload("res://scripts/inti/model_warga.gd").pasang(n, nomor_warga, 1.38, false)
+	var model_warga = preload("res://scripts/inti/model_warga.gd")
+	var path_model: String
+	if gaya in ["prosotan", "ayun", "jungkit", "lompat"]:
+		path_model = "res://aset/karakter/Anak_Sekolah_Cowok_3D.glb" if nomor_warga % 2 == 0 else "res://aset/karakter/Anak_Sekolah_Cewek_3D.glb"
+	else:
+		path_model = model_warga.MODEL[posmod(nomor_warga, model_warga.MODEL.size())]
+	model_warga.pasang_nanti(n, path_model, gaya)
 	return n
 
 # Satu sisi untuk warga, sisi satunya tetap bisa diduduki pemain.
@@ -460,7 +496,7 @@ func ramaikan():
 		var t: Array = pusat[acak_ramai.randi() % pusat.size()]
 		var p: Vector2 = t[0] + Vector2.from_angle(acak_ramai.randf() * TAU) * acak_ramai.randf() * t[1]
 		var arah := Vector2.RIGHT if jalan_n % 2 else Vector2.DOWN
-		if not range(-6, 7, 3).all(func(k): return lapang(p + arah * k, 1.5)):
+		if not DetailLayout.lintasan_bebas(p, arah, 6.0) or not range(-6, 7, 3).all(func(k): return lapang(p + arah * k, 1.5)):
 			continue
 		var indeks := w.get_child_count()
 		npc(Vector3(p.x, 0, p.y), ["Rafi", "Citra", "Bu Wati", "Pak Dedi", "Nina", "Aldo"][jalan_n % 6],
@@ -475,9 +511,7 @@ func ramaikan():
 			anak.kaki.clear()
 			anak.tangan.clear()
 			var path_model = "res://aset/karakter/Anak_Sekolah_Cowok_3D.glb" if jalan_n % 6 == 0 else "res://aset/karakter/Anak_Sekolah_Cewek_3D.glb"
-			var model_anak = load(path_model).instantiate()
-			model_anak.scale = Vector3.ONE * 1.5
-			anak.add_child(model_anak)
+			preload("res://scripts/inti/model_warga.gd").pasang_nanti(anak, path_model, "jalan", true)
 			anak.sapa.position.y = 2.8
 		jalan_n += 1
 	# kendaraan tambahan

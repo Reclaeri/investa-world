@@ -40,6 +40,8 @@ func terapkan():
 			c.shadow_enabled = tingkat > 0
 			c.shadow_opacity = 0.7
 			c.directional_shadow_max_distance = [0.0, 55.0, 75.0][tingkat]
+			# bayangan 1 tahap (Sedang) / 2 tahap (Tinggi): jauh lebih ringan daripada bawaan 4 tahap
+			c.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if tingkat == 2 else DirectionalLight3D.SHADOW_ORTHOGONAL
 	# Kindness Village: rumput dan bunga dikurangi jumlahnya
 	for m in dunia.get_children():
 		if m is MultiMeshInstance3D and m.is_in_group("rumput"):
@@ -50,7 +52,7 @@ func terapkan():
 			# rumput
 			jangkauan[m] = true
 			m.visible = tingkat > 0
-			m.visibility_range_end = [1.0, 70.0, 100.0][tingkat]
+			m.visibility_range_end = [1.0, 50.0, 100.0][tingkat]
 		elif m.visibility_range_end > 0.0 or jangkauan.has(m):
 			# warga dan kendaraan
 			if not jangkauan.has(m):
