@@ -2,6 +2,8 @@ shader_type spatial;
 uniform sampler2D lintasan : filter_linear, repeat_disable;
 uniform vec4 galian = vec4(0.);
 uniform vec2 penutup_galian;
+uniform sampler2D tepi_sungai : filter_linear, repeat_disable;
+uniform vec4 area_sungai;
 varying vec2 p;
 float acak(vec2 v) {
  vec3 r=fract(vec3(v.xyx)*vec3(.1031,.1030,.0973));
@@ -46,6 +48,13 @@ void fragment(){
   paving=mix(paving,vec3(.044,.397,.371),garis);
   paving=mix(vec3(.855,.796,.657),paving,smoothstep(.217,.245,d.r));
   c=mix(c,paving,smoothstep(.164,.206,d.r));
+ }
+ vec2 koordinat_air=(p-area_sungai.xy)/area_sungai.zw;
+ if(all(greaterThanEqual(koordinat_air,vec2(0.))) && all(lessThanEqual(koordinat_air,vec2(1.)))){
+  float tepi_air=(texture(tepi_sungai,koordinat_air).r-.5)*8.;
+  float batas=1.1+(halus(p*.42)-.5)*.56;
+  vec3 lumpur=mix(vec3(.22,.15,.095),vec3(.42,.28,.16),smoothstep(-.9,.8,tepi_air));
+  c=mix(lumpur*(.85+.29*halus(p*4.5)),c,smoothstep(.20,batas,tepi_air));
  }
  ALBEDO=c;
  ROUGHNESS=.96-d.r*.23;

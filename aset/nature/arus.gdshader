@@ -2,6 +2,9 @@ shader_type spatial;
 uniform vec2 pusat=vec2(-31.,19.);
 uniform float lebar=3.;
 uniform float jenis=0.;
+uniform bool jalur_sungai=false;
+uniform sampler2D tepi_sungai : filter_linear, repeat_disable;
+uniform vec4 area_sungai;
 varying vec2 dunia;
 float acak(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float halus(vec2 p) {
@@ -36,7 +39,14 @@ void fragment(){
  vec2 p=dunia-pusat;
  vec2 arah=vec2(1.,0.);
  float s=abs(p.y)/lebar;
- if(jenis>1.5){
+ vec2 sampel=dunia;
+ if(jalur_sungai){
+  vec3 tepi=texture(tepi_sungai,(dunia-area_sungai.xy)/area_sungai.zw).rgb;
+  float garis=(tepi.r-.5)*8.;
+  if(garis>.9){discard;}
+  arah=normalize(tepi.gb*2.-1.+vec2(.0001,0.));
+  s=smoothstep(-3.0,.5,garis);
+ }else if(jenis>1.5){
   arah=vec2(.52,.22);
   vec2 b=abs(dunia)/vec2(270.,230.);
   s=1.-smoothstep(1.02,1.15,pow(b.x,4.)+pow(b.y,4.));
@@ -45,9 +55,9 @@ void fragment(){
   arah=vec2(.25,.12);
  }
  vec3 air;vec3 n;
- air_desa(dunia,arah,clamp(s,0.,1.)*5.6,air,n);
+ air_desa(sampel,arah,clamp(s,0.,1.)*5.6,air,n);
  ALBEDO=air;
  NORMAL=normalize(mat3(VIEW_MATRIX)*n);
- ROUGHNESS=.31;
- SPECULAR=.36;
+ ROUGHNESS=jalur_sungai ? .23 : .31;
+ SPECULAR=jalur_sungai ? .48 : .36;
 }

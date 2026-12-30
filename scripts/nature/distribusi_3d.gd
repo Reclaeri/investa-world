@@ -83,7 +83,7 @@ func mulai(desa):
 	var aksi := HBoxContainer.new()
 	aksi.alignment = BoxContainer.ALIGNMENT_CENTER
 	isi.add_child(aksi)
-	if w.jenjang == 2:
+	if w.jenjang >= 1:
 		tombol(aksi,"Kurangi cadangan",ubah_cadangan.bind(-1))
 		tombol(aksi,"Tambah cadangan",ubah_cadangan.bind(1))
 	if w.jenjang == 0:
@@ -111,7 +111,7 @@ func tombol(induk: Control,nama: String,aksi: Callable):
 	induk.add_child(node)
 
 func kapasitas() -> int:
-	if w.jenjang < 2:
+	if w.jenjang == 0:
 		return 8
 	return 10-cadangan if siang else 6+cadangan
 
@@ -121,7 +121,7 @@ func total() -> int:
 func perbarui():
 	var mode := "Siang" if siang else "Malam"
 	pasokan.text = "%s • Daya %d/%d • Cadangan %d/2" % [mode,total(),kapasitas(),cadangan]
-	if w.jenjang == 2 and not siang:
+	if w.jenjang >= 1 and not siang:
 		pasokan.text += " • Gunakan cadangan untuk menambah pasokan."
 	for i in 4:
 		var cukup: bool = beban[i] == BUTUH[i]

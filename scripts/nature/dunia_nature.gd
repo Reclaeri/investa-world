@@ -31,6 +31,9 @@ var kapal_akhir: Node3D
 var mesin_pabrik: Array[Node3D] = []
 var label_mesin_pabrik: Array[Label3D] = []
 var stan_festival := Node3D.new()
+var pesepeda: Array[Node3D] = []
+var jembatan_lengkung: Array[Node3D] = []
+var kursi_bangku_misi: Marker3D
 
 func kapal_sandar() -> Node3D:
 	if not is_instance_valid(kapal_akhir):
@@ -83,74 +86,125 @@ func tanda(p,isi,u=45):
 	l.outline_size=12
 	l.visibility_range_end=42
 	return l
-func pohon(p,s,induk=tetap):
-	b(p+Vector3.UP*s,v(.45,2*s,.45),KAYU,false,induk)
+func pohon(p: Vector3,s: float,induk=tetap) -> bool:
+	if not jelajah.ruang_pohon(Vector2(p.x,p.z),2.22*s):
+		return false
+	var batang = b(p+Vector3.UP*s,v(.45*s,2*s,.45*s),KAYU,true,induk)
+	batang.name = "BatangPohon"
 	for i in 3:
 		bulat(p+v(cos(i*2)*.65,2.2+i*.54,sin(i*2)*.7)*s,v(2.9,2.7,2.9)*s,["368456","54a443","86c34a"][i],induk)
+	return true
 
 func jembatan_sungai(x: float):
-	# Lantai batu dan pagar logam berada di sisi timur dan barat jembatan.
-	b(v(x,.10,19),v(6,.24,8),"ccd5ce",false,self)
-	for z in range(15,24):
-		b(v(x,.225,z),v(5.7,.025,.045),"91a7a6",false,self)
+	var jembatan := Node3D.new()
+	add_child(jembatan)
+	jembatan.position = v(x,0,19)
+	dek_lengkung(jembatan,8.0,.22)
+
+func tinggi_dek(z: float, setengah: float, dasar: float, puncak: float) -> float:
+	return dasar+puncak*(.5+.5*cos(PI*clampf(z/setengah,-1.0,1.0)))
+
+func dek_lengkung(induk: Node3D, panjang: float, dasar: float):
+	var setengah := panjang*.5
+	var puncak := minf(1.35,panjang*.103)
+	induk.set_meta("profil_dek",Vector3(setengah,dasar,puncak))
+	jembatan_lengkung.append(induk)
+	ramp_jembatan(induk,Vector3.ZERO,setengah,dasar)
+	var lantai := SurfaceTool.new()
+	lantai.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var mata := ceili(panjang/.72)
+	for i in mata:
+		var a := lerpf(-setengah,setengah,float(i)/mata)
+		var z := lerpf(-setengah,setengah,float(i+1)/mata)
+		var ya := tinggi_dek(a,setengah,dasar,puncak)
+		var yz := tinggi_dek(z,setengah,dasar,puncak)
+		var titik := [v(-3,ya,a),v(3,ya,a),v(-3,yz,z),v(3,yz,z)]
+		for id in [0,1,2,1,3,2]:
+			lantai.add_vertex(titik[id])
+		var tengah := (a+z)*.5
+		var tinggi := (ya+yz)*.5
+		var kemiringan := -atan2(yz-ya,z-a)
+		for sisi in [-1,1]:
+			var tepi: float = sisi*3.045
+			var lis := b(v(tepi,tinggi-.10,tengah),v(.17,.26,z-a+.04),"82988f",false,induk) as Node3D
+			lis.rotation.x = kemiringan
+		if i%2 == 0:
+			var nat := b(v(0,tinggi+.018,tengah),v(5.9,.014,.035),"8aa3a1",false,induk) as Node3D
+			nat.rotation.x = kemiringan
+	lantai.generate_normals()
+	var dek := MeshInstance3D.new()
+	dek.name = "DekLengkung"
+	dek.mesh = lantai.commit()
+	var bahan := StandardMaterial3D.new()
+	bahan.albedo_color = Color("c3d0c8")
+	dek.material_override = bahan
+	induk.add_child(dek)
+	dek.create_trimesh_collision()
+	var bentang := ceili(panjang/1.55)
+	for i in bentang:
+		var a := lerpf(-setengah,setengah,float(i)/bentang)
+		var akhir := lerpf(-setengah,setengah,float(i+1)/bentang)
+		var ya := tinggi_dek(a,setengah,dasar,puncak)
+		var yb := tinggi_dek(akhir,setengah,dasar,puncak)
+		for sisi in [-1,1]:
+			var segmen := Node3D.new()
+			induk.add_child(segmen)
+			segmen.position = v(sisi*3.09,(ya+yb)*.5,(a+akhir)*.5)
+			segmen.rotation.x = -atan2(yb-ya,akhir-a)
+			rel_pagar(segmen,Vector3.ZERO,Vector2(akhir-a,yb-ya).length()+.04,false)
+	for i in bentang+1:
+		var z := lerpf(-setengah,setengah,float(i)/bentang)
+		var y := tinggi_dek(z,setengah,dasar,puncak)
+		for sisi in [-1,1]:
+			buat_tiang_pagar(induk,v(sisi*3.09,y,z))
+
+func ramp_jembatan(induk: Node3D, p: Vector3, tepi: float, tinggi: float):
+	const PANJANG := 2.2
 	for sisi in [-1,1]:
-		var tepi=x+sisi*3.0
-		b(v(tepi,.7,19),v(.16,.16,8),"426c78",true,self)
-		b(v(tepi,.35,19),v(.10,.10,8),"78a4a7",false,self)
-		for z in [15,17,19,21,23]:
-			b(v(tepi,.45,z),v(.22,.9,.22),"e2e7d7",false,self)
-			bulat(v(tepi,1.0,z),Vector3.ONE*.3,"e6b95d",self)
+		var ujung := induk.to_global(p+Vector3(0,0,sisi*(tepi+PANJANG)))
+		var permukaan: float = jelajah.tinggi(Vector2(ujung.x,ujung.z)) - induk.global_position.y
+		var turun := tinggi-permukaan
+		var tengah := p+Vector3(0,(tinggi+permukaan)*.5-.085,sisi*(tepi+PANJANG*.5))
+		var ramp := b(tengah,v(5.9,.16,Vector2(PANJANG,turun).length()),"b9c8bf",true,induk) as Node3D
+		ramp.rotation.x = sisi*atan2(turun,PANJANG)
+
+func rel_pagar(induk: Node3D, p: Vector3, panjang: float, pakai_tiang := true):
+	b(p+Vector3.UP*.88,v(.14,.14,panjang),"426c78",false,induk)
+	b(p+Vector3.UP*.40,v(.10,.10,panjang),"78a4a7",false,induk)
+	if pakai_tiang:
+		var sela := maxi(1,ceili(panjang/2.0))
+		for i in sela+1:
+			buat_tiang_pagar(induk,p+Vector3(0,0,lerpf(-panjang*.5,panjang*.5,float(i)/sela)))
+	var badan_pagar := StaticBody3D.new()
+	badan_pagar.name = "PagarPadat"
+	induk.add_child(badan_pagar)
+	badan_pagar.position = p+Vector3.UP*1.25
+	var benturan := CollisionShape3D.new()
+	var kotak := BoxShape3D.new()
+	kotak.size = v(.21,2.65,panjang)
+	benturan.shape = kotak
+	badan_pagar.add_child(benturan)
+
+func buat_tiang_pagar(induk: Node3D, titik: Vector3):
+	b(titik+Vector3.UP*.48,v(.20,.98,.20),"e2e7d7",false,induk)
+	bulat(titik+Vector3.UP*1.02,Vector3.ONE*.24,"e6b95d",induk)
 
 func pagar_sungai():
 	for sisi in [-1,1]:
-		var z=19.0+sisi*3.55
-		for x in range(-46,4,2):
-			# Bukaan di jembatan dan di tepi danau menjaga akses ke air.
-			if absf(x+36.0)<4.0 or absf(x)<4.0 or x < -44:continue
-			b(v(x,.47,z),v(.20,.94,.20),"d9e1d5",false,self)
-			bulat(v(x,1.0,z),Vector3.ONE*.25,"e5b966",self)
-			b(v(x+1,.75,z),v(2,.12,.12),"527f85",false,self)
-			b(v(x+1,.34,z),v(2,.09,.09),"88aba5",false,self)
-			if x%4==0:
-				bulat(v(x+1,.14,z+sisi*.45),v(.8,.3,.7),"4c9a69",self)
-				bulat(v(x+1,.38,z+sisi*.45),Vector3.ONE*.25,"f4bd61",self)
-
-func bukit_mata_air():
-	# Pita air mengikuti tinggi lereng yang merupakan bagian dari tanah utama.
-	var st=SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 24:
-		var titik_air=[]
-		for x in [-86.0+i,-85.0+i]:
-			var tengah=19.0+sin((x+86.0)*.16)*.65
-			var lebar=1.15+(x+86.0)*.045
-			# Tinggi di tengah menghindari permukaan air terpotong lereng.
-			var tinggi_air=maxf(.17,jelajah.tinggi(Vector2(x,tengah))+.18)
-			titik_air.append(v(x,tinggi_air,tengah-lebar))
-			titik_air.append(v(x,tinggi_air,tengah+lebar))
-		for index in [0,2,1,1,2,3]:st.add_vertex(titik_air[index])
-	st.generate_normals()
-	var air=MeshInstance3D.new()
-	air.mesh=st.commit()
-	air.material_override=ShaderMaterial.new()
-	air.material_override.shader=preload("res://aset/nature/arus.gdshader")
-	add_child(air)
+		for rentang in [Vector2(-44,-39.08),Vector2(-32.92,-3.08),Vector2(3.08,4)]:
+			var bagian := Node3D.new()
+			add_child(bagian)
+			bagian.position = v((rentang.x+rentang.y)*.5,0,19.0+sisi*3.55)
+			bagian.rotation.y = PI*.5
+			rel_pagar(bagian,Vector3.ZERO,rentang.y-rentang.x)
 
 func hias_tepi_air():
-	# Bebatuan dan tanaman mengikuti kedua tepi sumber, danau, dan sungai.
-	for x in range(-86,-62,3):
-		var tengah=19.0+sin((x+86.0)*.16)*.65
-		var lebar=1.15+(x+86.0)*.045
-		for sisi in [-1,1]:
-			var z=tengah+sisi*(lebar+.8)
-			var y=jelajah.tinggi(Vector2(x,z))
-			bulat(v(x,y+.18,z),v(1.3,.65,1.0),"899b87",self)
-			bulat(v(x+1.1,y+.27,z+sisi*.8),v(.9,.65,.8),"529b62",self)
+	# Bebatuan dan tanaman mengikuti tepi danau dan sungai.
 	for i in 20:
 		var a=i*TAU/20.0
 		var x=-54.0+10.2*cos(a)
 		var z=19.0+9.7*sin(a)
-		if absf(x+36.0)<4.5:continue
+		if absf(x+36.0)<4.5 or jelajah.arus_teluk.cari(Vector2(x,z),4.5).x < 4.5:continue
 		var y=jelajah.tinggi(Vector2(x,z))
 		bulat(v(x,y+.16,z),v(1.4,.55,1.1),"98a69a",self)
 		if i%2==0:
@@ -163,6 +217,35 @@ func hias_tepi_air():
 			bulat(v(x,.12,z),v(1.05,.45,.9),"99aaa0",self)
 			bulat(v(x+1,.35,z+sisi*.55),v(.8,.65,.8),"54a36c",self)
 			bulat(v(x+1,.68,z+sisi*.55),Vector3.ONE*.25,"f2c75c",self)
+	for x in range(-259,-213,5):
+		for z in [-18.5,-1.5]:
+			hias_tepi_terbuka(Vector2(x,z),x)
+	for i in 9:
+		var sudut := lerpf(.42,PI*.87,float(i)/8.0)
+		var p := Vector2(-54,19)+Vector2(cos(sudut)*11.3,sin(sudut)*10.8)
+		hias_tepi_terbuka(p,i)
+
+func hias_tepi_terbuka(p: Vector2, variasi: int):
+	if jelajah.jarak_jalan(p) < 5.1 or jelajah.pesisir(p) > .95:
+		return
+	var lokasi: Vector3 = jelajah.titik(p.x,p.y)
+	var batu = bulat(lokasi+v(-.26,.17,.14),v(1.18,.64,.86),"82938b")
+	batu.rotation.y = variasi*.71
+	for j in 4:
+		var x := .19+.19*(j%2)
+		var z := .19*(j-1.5)
+		var tinggi := .46+posmod(variasi+j,4)*.13
+		var tangkai := b(lokasi+v(x,tinggi*.5,z),v(.055,tinggi,.056),"578849") as Node3D
+		tangkai.rotation.z = (j-1.5)*.13
+		if posmod(variasi+j,3) == 0:
+			bulat(lokasi+v(x-.06,tinggi,z),v(.09,.20,.09),"a06c4b")
+	if posmod(variasi,3) != 0:
+		return
+	var semak := lokasi+Vector3(-.67,.24,-.45)
+	bulat(semak,v(.92,.63,.78),"3c926e")
+	for j in 3:
+		bulat(semak+v(cos(j*TAU/3.0)*.24,.29,sin(j*TAU/3.0)*.21),Vector3.ONE*.16,
+			["f2c86c","e5aac0","a9ccc4"][j])
 
 func aula(x,z,judul,warna):
 	var p=v(x,0,z)
@@ -191,10 +274,18 @@ func aula(x,z,judul,warna):
 		b(p+v(3*s,3,7.4),v(.37,6,.5),PUTIH,false,atap)
 		b(p+v(s*7,1,-5),v(4,2,1.6),BESI,true)
 		for j in 4:b(p+v(s*7,.45+j*.45,-4.17),v(3.65,.32,.1),warna)
-	b(p+v(0,6,0),v(21,.5,15),BESI,false,atap)
-	b(p+v(0,6.4,0),v(20,.44,14),warna,false,atap)
-	b(p+v(0,5.7,8),v(10,.42,4),PUTIH,false,atap)
-	tanda(p+v(0,6.9,7.7),judul,63)
+	# Tingkat atas menambah volume tanpa mempersempit akses di sekeliling aula.
+	b(p+v(0,7.78,-7),v(20,3.6,.35),PUTIH,true,atap)
+	for sisi in [-1,1]:
+		b(p+v(sisi*10,7.78,0),v(.35,3.6,14),PUTIH,true,atap)
+	b(p+v(0,7.78,7),v(20,3.6,.35),warna,true,atap)
+	for kolom in range(-4,5):
+		var kaca = b(p+v(kolom*2.12,7.96,7.20),v(1.65,1.66,.11),BESI,false,atap)
+		kaca.material_override = w.jam.jendela_bahan
+	b(p+v(0,9.62,0),v(23,.50,16),BESI,false,atap)
+	b(p+v(0,10.00,0),v(21.6,.42,14.8),warna,false,atap)
+	b(p+v(0,6.6,8),v(11.4,.45,4.1),PUTIH,false,atap)
+	tanda(p+v(0,10.51,7.7),judul,72)
 	w.jam.lampu(p+v(0,4,0),14)
 func detail_aula(p: Vector3, warna: String):
 	# Pondasi, kusen dan pencahayaan membuat tiap pusat terasa seperti bangunan.
@@ -215,6 +306,13 @@ func detail_aula(p: Vector3, warna: String):
 	b(p+v(0,5.75,7.52),v(19.7,.13,.14),"e5eee6")
 	b(p+v(3.65,1.5,7.5),v(.55,.65,.12),"365962")
 	b(p+v(3.65,1.52,7.58),v(.36,.4,.05),warna)
+
+	# Kusen jendela samping agar kaca tampak menyatu dengan dinding.
+	for sisi in [-1,1]:
+		for j in 6:
+			var z = j*2-5
+			for y in [1.48,3.0,4.52]:b(p+v(sisi*10.26,y,z),v(.12,.1,1.9),"5d7d92")
+			for dz in [-.9,.9]:b(p+v(sisi*10.26,3,z+dz),v(.12,3.14,.1),"5d7d92")
 
 func detail_panel(panel: Node3D):
 	# Struktur ini mengikuti rotasi panel ketika pemain mengubah sudutnya.
@@ -250,10 +348,12 @@ func bangun(d):
 		berita.append(tanda(p+v(0,2,.3),"Festival • 9 Mei\nDermaga?",38))
 	for x in [-55,-20,24,62]:
 		for z in [5,27,-22]:
-			b(v(x,2,z),v(.18,4,.18),BESI,true)
-			b(v(x,4,z),v(1,.6,1),PUTIH).material_override=w.jam.lampu_bahan
-			b(v(x,4.45,z),v(1.6,.18,1.3),BESI).rotation.z=.12
-			w.jam.lampu(v(x,3.8,z))
+			var tepi: float = 29.1 if x == -55 and z == 27 else z
+			var p: Vector3 = jelajah.titik(x,tepi)
+			b(p+Vector3.UP*2.0,v(.18,4,.18),BESI,true)
+			b(p+Vector3.UP*4.0,v(1,.6,1),PUTIH).material_override=w.jam.lampu_bahan
+			b(p+Vector3.UP*4.45,v(1.6,.18,1.3),BESI).rotation.z=.12
+			w.jam.lampu(p+Vector3.UP*3.8)
 	# Monumen roda dan tunas
 	b(v(0,.48,6),v(4,1,3),BESI,true)
 	for i in 16:
@@ -264,23 +364,14 @@ func bangun(d):
 	tanda(v(0,3,1),"← Daur ulang       Lab ↑       Energi →",36)
 	w.gerbang(v(-12,0,25),0,"Main Plaza")
 	for x in [14,26,46]:
-		b(v(x,1.5,20),v(6,3,5),PUTIH,true)
+		b(v(x,2.05,20),v(7.15,4.1,5.85),PUTIH,true)
 		for s in [-1,1]:
-			b(v(x,3.6,20+s*1.45),v(8,.3,4.1),"bf5734").rotation.x=s*.54
-			b(v(x+s*2,1.7,22.55),v(1.1,1.3,.13),BESI).material_override=w.jam.jendela_bahan
-		b(v(x,.95,22.6),v(1.3,1.9,.17),KAYU)
+			b(v(x,4.75,20+s*1.73),v(9.15,.35,4.55),"bf5734").rotation.x=s*.54
+			b(v(x+s*2.32,2.15,22.98),v(1.35,1.52,.13),BESI).material_override=w.jam.jendela_bahan
+		b(v(x,1.14,23.0),v(1.5,2.28,.17),KAYU)
 		lamp.append(b(v(x,3,24),v(.84,.84,.84),BESI,false,self))
 		b(v(x,1.5,24),v(.16,3,.16),BESI)
 	tanda(v(25,6,26),"Kampung Hijau")
-	var arus=ShaderMaterial.new()
-	arus.shader=preload("res://aset/nature/arus.gdshader")
-	b(v(-31,.018,19),v(70,.12,6),"359fbd",false,self).material_override=arus
-	var danau=arus.duplicate()
-	danau.set_shader_parameter("jenis",1.0)
-	danau.set_shader_parameter("pusat",Vector2(-54,19))
-	danau.set_shader_parameter("lebar",9.0)
-	bulat(v(-54,.04,19),v(19,.3,18),"359fbd",self).material_override=danau
-	bukit_mata_air()
 	hias_tepi_air()
 	jembatan_sungai(-36.0)
 	pagar_sungai()
@@ -288,16 +379,15 @@ func bangun(d):
 	for x in [26,36,46]:
 		var turbin=preload("res://scripts/nature/aset_misi.gd").buat(self,
 			"Investakidz_Innovation_Nature_Island/Power_Up_the_Island/Wind_Turbine/01_Wind_Turbine.glb",
-			v(x,0,-32), 5.0)
+			v(x,0,-32), 6.0)
 		var poros=turbin.find_child("Turbine_Rotor_Pivot",true,false) as Node3D
 		if poros:
 			rotor_aset.append(poros)
 		b(v(x,5,-32),v(.7,10,.7),PUTIH,true,self).hide()
 
 	var puncak=jelajah.titik(110,-89)
-	var menara=jelajah.titik(153,0)
 	meter.append(tanda(puncak+v(0,3.6,-3),"Panel kotor",34))
-	meter.append(tanda(menara+v(6,3.6,0),"Generator mati",34))
+	meter.append(tanda(jelajah.titik(159,-5.5)+v(0,3.6,0),"Generator mati",34))
 	var stasiun=puncak+v(0,0,-3.2)
 	b(stasiun+v(0,.85,0),v(.44,1.7,.44),BESI,true)
 	var sel=b(stasiun+v(0,1.85,0),v(6,.18,4),"88674a",false,self)
@@ -306,7 +396,7 @@ func bangun(d):
 	detail_panel(sel)
 	for i in 5:b(v(-2+i,.096,0),v(.035,.012,4),PUTIH,false,sel)
 	for i in 3:b(v(0,.096,i-1),v(6,.012,.035),PUTIH,false,sel)
-	meja(menara+v(6,0,2.7),"efae28")
+	meja(jelajah.titik(159,-5.5),"efae28")
 	for x in [51,58]:
 		for z in [-9,-16,-23]:
 			var panel=preload("res://scripts/nature/aset_misi.gd").buat(self,
@@ -346,13 +436,15 @@ func bangun(d):
 	for x in [-24,-16]:
 		var bangku=preload("res://scripts/nature/aset_misi.gd").buat(self if x == -24 else fasilitas,"Investakidz_Recycling_Workshop/08_Modular_Park_Bench.glb",v(x,0,6),2.0)
 		if bangku:
-			preload("res://scripts/inti/duduk.gd").tandai(bangku,Vector3(0,.32,.08),PI)
 			if x == -24:
+				kursi_bangku_misi = preload("res://scripts/inti/duduk.gd").tandai(bangku,Vector3(0,.11,.04),0.0)
 				bangku_misi = bangku
 				for nama in ["Bench_Leg_Left", "Bench_Leg_Right", "Bench_Seat", "Bench_Backrest"]:
 					var bagian := bangku.find_child(nama, true, false) as Node3D
 					bagian_bangku.append(bagian)
 					posisi_bagian_bangku.append(bagian.position)
+			else:
+				preload("res://scripts/inti/duduk.gd").bangku_bersama(bangku,Vector3(0,.11,.04),0.0,.30,2)
 		if bangku==null:
 			for s in [-1,1]:b(v(x+s,.32,6),v(.25,.64,.6),BESI,false,fasilitas)
 			for j in 3:b(v(x,.68,5.7+j*.3),v(3,.15,.26),KAYU,false,fasilitas)
@@ -400,12 +492,63 @@ func bangun(d):
 	detail()
 	detail_fasilitas()
 	pasang_aset_misi()
+	hias_jalur_jelajah()
+	bangun_pesepeda()
 	preload("res://scripts/inti/optimasi.gd").gabung(tetap)
+
+func tinggi_jalur_sepeda(p: Vector2) -> float:
+	var tinggi := jelajah.tinggi(p)
+	for jembatan in jembatan_lengkung:
+		var lokal := jembatan.to_local(Vector3(p.x,0,p.y))
+		var profil: Vector3 = jembatan.get_meta("profil_dek")
+		if absf(lokal.x) >= 3.0 or absf(lokal.z) > profil.x+2.2:
+			continue
+		if absf(lokal.z) <= profil.x:
+			return jembatan.position.y+tinggi_dek(lokal.z,profil.x,profil.y,profil.z)
+		var ujung := jembatan.to_global(Vector3(lokal.x,0,signf(lokal.z)*(profil.x+2.2)))
+		return lerpf(jembatan.position.y+profil.y,jelajah.tinggi(Vector2(ujung.x,ujung.z)),(absf(lokal.z)-profil.x)/2.2)
+	return tinggi
+
+func bangun_pesepeda():
+	var Sepeda := preload("res://scripts/nature/sepeda_npc.gd")
+	var selatan := PackedVector2Array([Vector2(-36,0),Vector2(-36,32),Vector2(36,32),Vector2(36,0)])
+	var luar := PackedVector2Array()
+	for koordinat in jelajah.RUTE[0].slice(3,-1):
+		luar.append(Vector2(koordinat[0],koordinat[1]))
+	for i in 5:
+		var sepeda := Sepeda.new()
+		add_child(sepeda)
+		sepeda.bangun(self,selatan if i<3 else luar,[.09,.43,.75,.19,.64][i],4.7+i*.19,
+			["347e95","df8b4d","57915e","af677e","5a78b3"][i])
+		pesepeda.append(sepeda)
+
+func hias_jalur_jelajah():
+	for asal in [Vector2(-57,38),Vector2(-20,38),Vector2(19,39),Vector2(54,38),Vector2(85,11),
+			Vector2(-107,-22),Vector2(-119,55),Vector2(136,58),Vector2(-81,39),Vector2(66,55)]:
+		if jelajah.jarak_jalan(asal) < 4.9 or not jelajah.bebas(asal.x,asal.y):
+			continue
+		if jelajah.bangunan_baru.any(func(p: Vector2): return p.distance_to(asal)<9.0):
+			continue
+		var p: Vector3 = jelajah.titik(asal.x,asal.y)
+		# Tempat istirahat dan petak tanaman penyerbuk berada di luar badan jalan.
+		b(p+v(0,.07,0),v(4.0,.16,2.35),"9aaea5")
+		b(p+v(0,.61,-.52),v(2.4,.16,.73),"54837d")
+		preload("res://scripts/inti/duduk.gd").bangku_bersama(tetap,p+v(0,.08,-.52),0.0,.58,int(asal.x))
+		for sisi in [-1,1]:
+			b(p+v(sisi*.84,.30,-.52),v(.17,.56,.61),"354f59")
+			bulat(p+v(sisi*1.49,.27,.48),v(.74,.59,.77),"738c87")
+			bulat(p+v(sisi*1.49,.64,.48),v(.68,.54,.72),"669c56")
+			for i in 3:
+				var offset := Vector3(cos(i*TAU/3.0)*.21,.84,.48+sin(i*TAU/3.0)*.2)
+				bulat(p+v(sisi*1.49,0,0)+offset,Vector3.ONE*.15,["eda96a","f4d582","d696a5"][i])
+
 func _process(delta):
 	if not w or not w.pemain:return
 	meter[0].text="Panel kotor" if w.tahap<17 else ("Surya • 4 unit" if w.jam.jam>=6 and w.jam.jam<18 else "Surya • malam")
 	meter[1].text="Generator mati" if w.tahap<19 else "Turbin • 6 unit"
 	jelajah.gerak(delta)
+	for sepeda in pesepeda:
+		sepeda.perbarui(delta)
 	for data in pintu:
 		var rel=w.pemain.position-data[1]
 		var buka=absf(rel.z-7)<5 and absf(rel.x)<5
@@ -419,7 +562,7 @@ func _process(delta):
 		r[1].visible=abs(p.x)>10 or abs(p.z)>7
 	for i in kawanan.size():
 		var a=i+w.t*.48
-		kawanan[i].position=v(-49+cos(a)*6,.5+abs(sin(a*3))*.15,19+sin(a)*4)
+		kawanan[i].position=v(-49+cos(a)*6,jelajah.arus_teluk.TINGGI_AIR+.29+sin(a*3)*.055,19+sin(a)*4)
 		kawanan[i].rotation.y=-a
 	angin=move_toward(angin,1.6 if w.tahap>=19 else 0.55,delta*.65)
 	for poros in rotor_aset:
@@ -499,7 +642,9 @@ func detail():
 			if Vector2((x+54.0)/10.5,(z-19.0)/10.0).length()<1.05:continue
 			pohon(v(x,0,z),1.16)
 	for x in [-56,-52,-48,-44,-40,-32,-28]:
-		for z in [14,24]:bulat(v(x,.16,z),v(1.74,1,1.33),"969888")
+		for z in [14,24]:
+			if jelajah.arus_teluk.batas_air(Vector2(x,z)).x > .6:
+				bulat(jelajah.titik(x,z)+Vector3.UP*.16,v(1.74,1,1.33),"969888")
 	var mobil=v(-56,0,-8)
 	b(mobil+v(0,1,0),v(3,2,6),"308c78",true)
 	b(mobil+v(0,1.8,2),v(3,2.4,2.4),PUTIH)
@@ -520,9 +665,9 @@ func rumput(rng):
 	var bilah=PrismMesh.new()
 	bilah.size=v(.14,.36,.045)
 	mesh.mesh=bilah
-	mesh.instance_count=17000
-	var i=0
-	while i<mesh.instance_count:
+	mesh.instance_count = 17000
+	var banyak := 0
+	for percobaan in 34000:
 		var x=rng.randf_range(-259,259)
 		var z=rng.randf_range(-218,218)
 		if x< -207 and absf(z+9)<11:continue
@@ -537,8 +682,11 @@ func rumput(rng):
 		if absf(x)<65 and absf(z)<54 and ((z<0 and (absf(x)<13 or absf(x)>22)) or (x<4 and absf(z-19)<6) or (z>12 and z<25 and x>0)):continue
 		if Vector2(x-99,z-115).length()<14:continue
 		var basis_rumput=Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*rng.randf_range(.63,1.4))
-		mesh.set_instance_transform(i,Transform3D(basis_rumput,jelajah.titik(x,z)+Vector3.UP*.165))
-		i+=1
+		mesh.set_instance_transform(banyak,Transform3D(basis_rumput,jelajah.titik(x,z)+Vector3.UP*.165))
+		banyak+=1
+		if banyak >= 17000:
+			break
+	mesh.visible_instance_count = banyak
 	rumpun.multimesh=mesh
 	rumpun.material_override=ShaderMaterial.new()
 	rumpun.material_override.shader=preload("res://aset/nature/rumput.gdshader")
@@ -644,6 +792,7 @@ func rakit_bangku(jumlah: int, progres := 0.0):
 	if not is_instance_valid(bangku_misi):
 		return
 	bangku_misi.visible = w.tahap >= 5
+	kursi_bangku_misi.visible = w.tahap >= 6
 	for i in bagian_bangku.size():
 		var bagian := bagian_bangku[i]
 		bagian.visible = i <= jumlah

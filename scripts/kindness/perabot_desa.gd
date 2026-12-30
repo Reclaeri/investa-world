@@ -33,7 +33,7 @@ func bangun(dunia):
 			w.bola(pot+Vector3.UP*0.53,0.48,Color("5ca144"))
 			for i in 4:
 				w.bola(pot+Vector3(0.29*cos(i*PI/2),0.87,0.29*sin(i*PI/2)),0.15,w.pendopo.WARNA[i])
-		preload("res://scripts/inti/duduk.gd").tandai(w,p+Vector3(0,0.13,0.1))
+		preload("res://scripts/inti/duduk.gd").bangku_bersama(w,p+Vector3(0,.13,.1),0.0,.63,int(titik[0]))
 		b(p+Vector3.UP*0.68,Vector3(2.85,0.18,0.85),Color("d8904d"),true)
 		for y in [1.08,1.38]:
 			b(p+Vector3(0,y,-0.38),Vector3(2.8,0.22,0.12),Color("d8904d"))

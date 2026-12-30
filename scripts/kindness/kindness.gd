@@ -59,7 +59,7 @@ const SUNGAI_ALUR = [[35.3, 0.35, 56, 0.35], [56, 0.35, 68, 18], [68, 18, 64, 56
 const BUKIT = [[-78, -28, 30, 16], [-74, 36, 28, 12], [-45, -80, 32, 17], [8, -82, 30, 13]]
 # area tanpa rumput: bangunan, diorama, panggung, kebun
 const KOSONG = [Rect2(-6,-13,12,11), Rect2(-5,9,10,10), Rect2(94,28,12,10), Rect2(5,119,11,10), Rect2(-117,-3,10,10), Rect2(38,-14,12,9), Rect2(35,7,8,7), Rect2(-12,-6,5,5), Rect2(10,20,8,6), Rect2(-7, -25, 14, 13), Rect2(-33, -20, 18, 26), Rect2(9, -15, 26, 26), Rect2(-30, 11, 20, 14), Rect2(78, 42, 9, 8), Rect2(8, 96, 9, 8), Rect2(78, -55, 9, 8),
-	Rect2(92, -10, 94, 88), Rect2(-42, 106, 120, 78), Rect2(-188, -50, 82, 92)]
+	Rect2(92, -10, 94, 88), Rect2(-42, 106, 120, 78), Rect2(-188, -50, 82, 92), Rect2(95, -175, 80, 70), Rect2(120, -110, 20, 102), Rect2(-50, 48, 24, 20), Rect2(-32, -36, 12, 12), Rect2(36, -68, 12, 28), Rect2(8, 56, 12, 12), Rect2(-24, 60, 12, 12), Rect2(72, -24, 16, 28)]
 # Dua lapisan riak bergantian agar aliran tetap mengikuti tikungan tanpa meregang.
 const AIR_DESA = """
 float riak(vec2 p, vec2 v, float fase) {
@@ -211,6 +211,7 @@ const Kegiatan = preload("res://scripts/kindness/kegiatan.gd")
 var keranjang_tangan := Node3D.new()
 var karung_pupuk := Node3D.new()
 var petak_sayur: Array = []
+var rumah_peta: Array[Vector2] = []
 var pukulan := 0.0
 var air := CPUParticles3D.new()
 var pejalan: Array = []   # hewan dan warga yang berkeliaran
@@ -229,6 +230,15 @@ func _ready():
 		misi_ke = clampi(simpanan_desa.get_value("misi", "selesai", 0), 0, 3)
 	if misi_ke >= 3: selesai[2] = true
 	super._ready()
+	var poles = preload("res://scripts/inti/poles.gd").new()
+	poles.w = self
+	add_child(poles)
+	var taman_baru = preload("res://scripts/inti/taman_baru.gd").new()
+	taman_baru.w = self
+	add_child(taman_baru)
+	var bangunan_tambahan = preload("res://scripts/inti/bangunan_baru.gd").new()
+	bangunan_tambahan.w = self
+	add_child(bangunan_tambahan)
 	tombol_sapu = tombol(ui, "Sapu", func(): pass)
 	tombol_sapu.name = "TombolSapu"
 	tombol_sapu.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -319,20 +329,10 @@ func _ready():
 	palu_tangan.add_child(palu)
 	palu_tangan.visible = false
 	badan.add_child(palu_tangan)
-	# Potong semua gambar peta di batas panel, termasuk sungai di utara.
-	var bingkai = Control.new()
-	bingkai.name = "BingkaiPeta"
-	bingkai.position = Vector2(16,58)
-	bingkai.size = Vector2(230,176)
-	bingkai.clip_contents = true
-	bingkai.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui.add_child(bingkai)
-	peta_control = bingkai
 	var peta = preload("res://scripts/kindness/peta_mini.gd").new()
 	peta.w = self
-	peta.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bingkai.add_child(peta)
-	peta.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(peta)
+	peta_control = peta
 	ui.move_child(panel.get_parent().get_parent(), -1)
 	var grafik = preload("res://scripts/inti/grafik.gd").new()
 	add_child(grafik)
@@ -732,6 +732,7 @@ func gapura_bunga():
 		pendopo.ornamen(lampu,1,pendopo.WARNA[i%5])
 
 func rumah_kecil(p: Vector3, warna: Color):
+	rumah_peta.append(Vector2(p.x, p.z))
 	var awal = get_child_count()
 	var genteng = [Color("ba5140"),Color("227d7e"),Color("56699e"),Color("bf7139")][posmod(int(p.x+p.z),4)]
 	var kayu = Color("774430")

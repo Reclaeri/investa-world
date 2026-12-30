@@ -17,13 +17,13 @@ const TARGET=[
 	[18,-126,"Observatorium • Tanya peneliti"],
 	[0,-36,"Lab • Periksa data di komputer"],
 	[6,-36,"Lab • Susun bukti di meja timur"],
-	[0,-36,"Lab • Terbitkan informasi yang benar"],
+	[-12,-19,"Plaza — Kejar drone dan nyalakan layar fakta"],
 	[32,2,"Plaza timur • Temui Engineer Volt"],
 	[31,-11,"Pusat kontrol • Periksa gangguan"],
 	[41,-11,"Gudang • Ambil kit panel surya"],
 	[110,-89,"Kebun Surya • Servis panel utama"],
 	[228,0,"Dermaga Timur • Ambil generator"],
-	[159,1,"Menara Angin • Pasang generator"],
+	[159,-4,"Menara Angin • Pasang generator"],
 	[0,196,"Baterai Pesisir • Sambungkan jaringan"],
 	[0,196,"Baterai Pesisir • Bagi daya"],
 	[0,134,"Mercusuar • Pandu kapal ke pantai"],
@@ -34,9 +34,12 @@ const TITIK_POS = {
 	12: [Vector2(-9,-24),Vector2(8,-23),Vector2(15,5),Vector2(10,12)],
 	21: [Vector2(3,135),Vector2(-4,135),Vector2(-5,142),Vector2(5,145)]
 }
-const TUGAS_POS = {6:"Gali parit dari danau ke taman",12:"Verifikasi papan pengumuman",21:"Nyalakan lampu pemandu"}
+const TUGAS_POS = {6:"Gali parit dari danau ke taman",12:"Panjat tiang dan nyalakan layar fakta",21:"Nyalakan lampu pemandu"}
 const BAGIAN_BANGKU = ["Kaki kiri", "Kaki kanan", "Dudukan", "Sandaran"]
 const KerjaTaman = preload("res://scripts/nature/kerja_taman.gd")
+var drone_fakta := 0
+var aksi_drone: Node3D
+var tiang_fakta: Array[Node3D] = []
 var pos_aktif := false
 var pos_tuntas := 0
 var pot_tuntas: Array = []
@@ -62,7 +65,7 @@ var misi_aktif:int:
 func tujuan_dunia(x,z):
 	return dunia.jelajah.titik(x,z)+Vector3.UP*.05
 
-const SAMPAH=[[-12,6],[-25,12],[-32,16],[-39,23],[-46,28],[-27,29],[-16,18],[-7,9]]
+const SAMPAH=[[-12,6],[-25,12],[-31,14.1],[-40,24],[-46,28],[-27,29],[-15.2,14.1],[-7,9]]
 const CERITA={
 	0:"Eco Engineer\nSampah dari taman terbawa ke sungai. Mulai di Teluk Bakau sebelah barat. Jaring botol yang hanyut, lalu bersihkan sungai dan pulihkan taman.",
 	7:"Digital Guardian\nPesan berantai menyebut festival di dermaga tanggal 9 Mei. Pulihkan poster asli di Arsip Utara. Bawa hasilnya ke peneliti di Observatorium.",
@@ -76,6 +79,8 @@ var ambil: Array=[]
 const LATIHAN={6:Vector3(-20,0,10),11:Vector3(15,0,7),16:Vector3(110,10,-89)}
 var foto_bukti:=false
 var foto_observatorium := PackedByteArray()
+var foto_perbedaan: Array = []
+var gambar_perbedaan: Dictionary = {}
 var bukti_komputer: Array = []
 var catatan_komputer := ""
 var petunjuk_observatorium := false
@@ -102,22 +107,20 @@ var waktu_air:=0.0
 
 func gerak_medan(arah: Vector3, delta: float) -> Vector3:
 	var p := Vector2(pemain.position.x, pemain.position.z)
-	var sungai := p.x >= -66.0 and p.x <= 4.0 and absf(p.y - 19.0) < 3.0
-	var danau := ((p - Vector2(-54, 19)) / Vector2(9.5, 9.0)).length() < 1.0
-	var teluk := p.x >= -266.5 and p.x <= -209.5 and absf(p.y + 10.0) < 7.0
-	var jembatan := (absf(p.x + 36.0) < 3.0 or absf(p.x) < 3.0) and absf(p.y - 19.0) < 4.0
-	var titian_teluk := absf(p.x + 227.0) < 2.0 and absf(p.y + 10.0) < 8.0
-	var masuk := (sungai or danau or teluk) and not jembatan and not titian_teluk and pemain.position.y < 0.5
+	var aliran: Vector3 = dunia.jelajah.arus_teluk.batas_air(p)
+	var muka_air: float = dunia.jelajah.arus_teluk.TINGGI_AIR
+	var masuk := aliran.x < .70 and pemain.position.y < muka_air+.13
 	badan.di_air = masuk
 	if not masuk:
 		waktu_air = 0.0
 		badan.position.y = move_toward(badan.position.y, 0.0, delta * 3.0)
 		return super.gerak_medan(arah, delta)
 	waktu_air += delta
-	badan.position.y = move_toward(badan.position.y, -0.7 + sin(waktu_air * 5.0) * 0.05, delta * 3.0)
+	badan.position.y = move_toward(badan.position.y, -.20 + sin(waktu_air * 5.0) * .05, delta * 3.0)
 	if terkunci or duduk:
 		return Vector3.ZERO
-	return arah * 4.0 + Vector3(1.6, 0.0, 0.0)
+	var hilir := Vector3(aliran.y,0,aliran.z)
+	return arah * 4.0 + hilir * 1.6
 
 func bangun_dunia():
 	add_child(dunia)
@@ -176,10 +179,21 @@ func _ready():
 	if keranjang_model==null:
 		dunia.b(Vector3.ZERO,Vector3(.94,.52,.64),"bd7337",false,barang)
 	var duduk_taman = preload("res://scripts/inti/duduk.gd").new()
-	duduk_taman.boleh_duduk = func(): return tahap >= 6
 	add_child(duduk_taman)
 	bangun_troli()
 	if sudah_pilih:muat()
+	var poles = preload("res://scripts/inti/poles.gd").new()
+	poles.w = self
+	add_child(poles)
+	var taman_baru = preload("res://scripts/inti/taman_baru.gd").new()
+	taman_baru.w = self
+	add_child(taman_baru)
+	var bangunan_tambahan = preload("res://scripts/inti/bangunan_baru.gd").new()
+	bangunan_tambahan.w = self
+	add_child(bangunan_tambahan)
+	var pemandu = preload("res://scripts/nature/pemandu_misi.gd").new()
+	pemandu.w = self
+	add_child(pemandu)
 
 func bangun_troli():
 	var aset = preload("res://scripts/nature/aset_misi.gd")
@@ -221,6 +235,8 @@ func posisi_interaksi() -> Vector3:
 	return sasaran if area == 1 else Vector3.INF
 
 func teks_interaksi() -> String:
+	if tahap == 12 and area_npc() == 1:
+		return "E   Mulai pengejaran" if not pos_aktif else "E   Panjat / nyalakan layar"
 	if tahap == 9 and area_npc() == 1:
 		var aksi := "Masuk Observatorium"
 		if di_observatorium():
@@ -250,7 +266,10 @@ func muat():
 		teluk_bersih=cfg.get_value("misi","teluk",tahap>1 or not cfg.get_value("misi","ambil",[]).is_empty())
 		tangkapan_teluk = clampi(cfg.get_value("misi", "tangkapan_teluk", 0), 0, 3 + jenjang)
 		foto_bukti=cfg.get_value("misi","foto",false)
+		drone_fakta = clampi(int(cfg.get_value("misi", "drone_fakta", 0)), 0, 2 + jenjang)
 		foto_observatorium = cfg.get_value("misi", "foto_observatorium", PackedByteArray())
+		foto_perbedaan = cfg.get_value("misi", "foto_perbedaan", [])
+		gambar_perbedaan = cfg.get_value("misi", "gambar_perbedaan", {})
 		bukti_komputer = cfg.get_value("misi", "bukti_komputer", [])
 		catatan_komputer = cfg.get_value("misi", "catatan_komputer", "")
 		kemiringan=cfg.get_value("misi","kemiringan",.34)
@@ -259,6 +278,10 @@ func muat():
 		pos_aktif = TUGAS_POS.has(tahap) and cfg.get_value("misi", "pos_aktif", false)
 		pos_tuntas = clampi(cfg.get_value("misi", "pos_tuntas", 0), 0, total_pos()) if pos_aktif else 0
 	perbarui()
+	if tahap == 0 and ambil.is_empty() and not teluk_bersih and tangkapan_teluk == 0:
+		var intro = preload("res://scripts/nature/intro_pulau.gd").new()
+		intro.name = "IntroPulau"
+		add_child.call_deferred(intro)
 	if pos_aktif and pos_tuntas == total_pos():
 		terkunci = true
 		selesaikan_pos.call_deferred()
@@ -267,7 +290,10 @@ func simpan() -> bool:
 	var cfg=ConfigFile.new()
 	cfg.set_value("misi","tahap",tahap)
 	cfg.set_value("misi","foto",foto_bukti)
+	cfg.set_value("misi", "drone_fakta", drone_fakta)
 	cfg.set_value("misi", "foto_observatorium", foto_observatorium)
+	cfg.set_value("misi", "foto_perbedaan", foto_perbedaan.duplicate())
+	cfg.set_value("misi", "gambar_perbedaan", gambar_perbedaan.duplicate())
 	cfg.set_value("misi", "bukti_komputer", bukti_komputer)
 	cfg.set_value("misi", "catatan_komputer", catatan_komputer)
 	cfg.set_value("misi","teluk",teluk_bersih)
@@ -366,6 +392,52 @@ func perbarui():
 	badan.pegang=barang.visible
 	perbarui_pos()
 	tahap_berubah.emit(tahap)
+	perbarui_fakta.call_deferred()
+
+func perbarui_fakta():
+	if is_instance_valid(aksi_drone):
+		aksi_drone.queue_free()
+	aksi_drone = null
+	for tiang in tiang_fakta:
+		tiang.queue_free()
+	tiang_fakta.clear()
+	if tahap < 12:
+		return
+	if tahap == 12 and not pos_aktif:
+		if drone_fakta >= 2 + jenjang:
+			drone_selesai(true)
+			return
+		aksi_drone = preload("res://scripts/nature/kejar_drone_3d.gd").new()
+		add_child(aksi_drone)
+		aksi_drone.mulai(self)
+		aksi_drone.selesai.connect(drone_selesai)
+		return
+	for i in total_pos():
+		var titik: Vector2 = TITIK_POS[12][i]
+		var tiang = preload("res://scripts/nature/tiang_pengumuman_3d.gd").new()
+		add_child(tiang)
+		tiang.position = tujuan_dunia(titik.x, titik.y)
+		tiang.mulai(self, i, tahap > 12 or i < pos_tuntas, tahap == 12 and i == pos_tuntas)
+		tiang.selesai.connect(layar_fakta_selesai.bind(i))
+		tiang_fakta.append(tiang)
+
+func drone_selesai(berhasil: bool):
+	if not berhasil or tahap != 12 or pos_aktif:
+		return
+	pos_aktif = true
+	pos_tuntas = 0
+	simpan()
+	perbarui()
+
+func layar_fakta_selesai(berhasil: bool, nomor: int):
+	if not berhasil or tahap != 12 or not pos_aktif or nomor != pos_tuntas:
+		return
+	pos_tuntas += 1
+	simpan()
+	if pos_tuntas >= total_pos():
+		selesaikan_pos()
+	else:
+		perbarui()
 
 func total_pos() -> int:
 	return 2 + jenjang
@@ -376,6 +448,8 @@ func perbarui_pos():
 	perlengkapan_pos.clear()
 	pos_misi.clear()
 	for fase in TITIK_POS:
+		if fase == 12:
+			continue
 		var berjalan: bool = tahap == fase and pos_aktif
 		if fase >= tahap and not berjalan:
 			continue
@@ -459,6 +533,9 @@ func lanjut():
 		elif tahap == 13:
 			await sorot_singkat(Vector3(-38,8,21),Vector3(-32,5,19),Vector3(-26,1.6,12.6))
 		confetti(pemain.position+Vector3.UP)
+		if tahap == 13:
+			terkunci = false
+			return
 		buka_panel(["Taman sudah hijau!","Digital Guardian menyetujui pengumuman.","Engineer Volt • Semua fasilitas menyala!"][id]+"\nLencana "+BADGE[id]+"\n+100 XP    +50 koin    +1 bintang")
 		tombol(panel,"Lanjut ke "+MISI[id+1] if id<2 else "Selesai",tutup_panel)
 	else:terkunci=false
@@ -517,12 +594,18 @@ func arahkan():
 	elif pos_aktif and pos_tuntas < pos_misi.size():
 		sasaran = pos_misi[pos_tuntas].position
 		teks = "%s • Pos %d/%d" % [TUGAS_POS[tahap], pos_tuntas + 1, total_pos()]
-	penanda.visible = pos_aktif or tahap == 9
+	if tahap == 12:
+		if pos_aktif and pos_tuntas < tiang_fakta.size():
+			sasaran = tiang_fakta[pos_tuntas].target()
+			teks = "E  Panjat tiang lalu nyalakan layar fakta."
+		elif is_instance_valid(aksi_drone):
+			sasaran = aksi_drone.target()
+			teks = "Klik kiri  Bidik drone dengan sinar fakta."
+	penanda.visible = pos_aktif or tahap in [9, 12]
 	var tinggi_penanda := 2.35 if tahap == 9 else 3.6
 	penanda.position=sasaran+Vector3.UP*(tinggi_penanda+.24*sin(t*3))
 	var id=misi_aktif
-	var antar=tahap in [3,5,6,16,18] or (tahap==1 and teluk_bersih and penuh())
-	penanda.modulate=Color("5dff9a") if antar else Color("ffe066")
+	penanda.modulate=Color("ffcf33")
 	var jarak_tujuan=roundi(pemain.position.distance_to(sasaran))
 	var judul="Misi %d • %s"%[13+id,MISI[id]]
 	var urut="Langkah %d dari %d"%[tahap-AWAL[id]+1,AWAL[id+1]-AWAL[id]]
@@ -622,6 +705,12 @@ func _physics_process(delta):
 	if petunjuk_lokasi!="" and area_npc()==0:petunjuk.text=petunjuk_lokasi
 func buka_misi():
 	if terkunci or not area_npc():return
+	if tahap == 12 and area_npc() == 1:
+		if pos_aktif and pos_tuntas < tiang_fakta.size():
+			tiang_fakta[pos_tuntas].interaksi()
+		elif is_instance_valid(aksi_drone):
+			aksi_drone.mulai_kejar()
+		return
 	if pos_aktif and pos_tuntas < total_pos() and area_npc() == 1:
 		await kerjakan_pos()
 		return

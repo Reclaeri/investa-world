@@ -192,6 +192,10 @@ func _ready():
 	bangun_dunia()
 	buat_pemain()
 	buat_ui()
+	if lokasi > 0:
+		var padat = preload("res://scripts/inti/padat.gd").new()
+		padat.w = self
+		add_child(padat)
 	if lokasi == 1 and not scene_file_path.ends_with("perpustakaan.tscn"):
 		load("res://misi4/progres.gd").muat(self)
 		kurir_aktif = KurirData.new()

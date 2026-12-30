@@ -11,7 +11,7 @@ const BANTU={
 	3:"Tarik tuas ke bawah. Putar roda searah jarum jam sampai mesin penuh.",
 	5:"Ketuk komponen untuk memutar tegak. Seret ke cetak biru yang cocok.",
 	11:"Urutkan menurut tanggal, lalu ketuk kartu atas dari kiri ke kanan.",
-	12:"Seret fakta resmi ke kolomnya. Abaikan kabar palsu, lalu terbitkan.",
+	12:"Susun fakta dari arsip ke kolom tablet, lalu terbitkan pengumuman.",
 	18:"Ketuk untuk memutar komponen tegak lalu seret ke rumah mesin.",
 	19:"Ketuk setiap kabel hingga jalur menyambung dari kiri ke kanan.",
 	20:"Atur tiap pasokan sama dengan kebutuhan. Gunakan cadangan saat malam."}
@@ -114,13 +114,15 @@ func pil(r,s,c=HIJAU):
 func _draw():
 	draw_rect(Rect2(Vector2.ZERO,size),Color("112939aa"))
 	draw_set_transform(awal,0,Vector2.ONE*skala)
-	kotak(Rect2(18,18,964,584),Color("163a48"),30)
+	kotak(Rect2(12,10,976,600),Color("25343d") if k==12 else Color("163a48"),30)
+	if k==12:
+		draw_circle(Vector2(500,17),3,Color("91aab0"))
 	kotak(Rect2(23,23,954,574),KREM,26)
 	kotak(Rect2(32,31,936,68),TINTA,18)
 	# Aksen identitas area dan lampu indikator pada bingkai alat.
 	kotak(Rect2(43,43,8,44),HIJAU,4)
 	for i in 3:draw_circle(Vector2(62+i*12,90),3,[Color("ef8b71"),EMAS,Color("7ed6a6")][i])
-	teks(JUDUL[k],300,75,28,KREM)
+	teks("TABLET • SUSUN PENGUMUMAN" if k==12 else JUDUL[k],300,75,24 if k==12 else 28,KREM)
 	if jumlah:teks("%d / %d"%[skor,jumlah],617,74,22,EMAS)
 	pil(Rect2(705,42,114,45),"Bantuan")
 	pil(Rect2(830,42,123,45),"Keluar",Color("944433"))

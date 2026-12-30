@@ -1,114 +1,90 @@
-extends Control
-var w
-var besar:=false
-var skala:=1.55
-var tengah:=Vector2.ZERO
-var tombol=Button.new()
-const KREM=Color("fff6df")
-const GELAP=Color("173748")
-const KUNING=Color("ffe066")
-const DARAT=Color("548644")
-const AIR=Color("379fc6")
-const ZONA=[
-	[-36,-12,23,17,"419e85","Daur ulang"],
-	[0,-36,23,17,"638fc7","Lab"],
-	[36,-12,23,17,"d4933f","Energi"],
-	[30,20,46,16,"bf8a61","Warga"],
-	[-20,9,16,10,"87ab4e","Taman"]]
+extends "res://scripts/inti/peta_wilayah.gd"
 
 func _ready():
-	mouse_filter=Control.MOUSE_FILTER_IGNORE
-	clip_contents=true
-	add_child(tombol)
-	tombol.focus_mode=Control.FOCUS_NONE
-	tombol.add_theme_font_size_override("font_size",14)
-	tombol.pressed.connect(ubah)
-	get_viewport().size_changed.connect(atur)
-	atur()
+	nama_peta = "Innovation Island"
+	batas = Rect2(-248, -215, 501, 432)
+	warna_darat = Color("3e7463")
+	super._ready()
 
-func ubah():
-	if w.terkunci:return
-	besar=not besar
-	atur()
+func tambah_lokasi():
+	tambah_bangunan_baru(true)
+	for d in w.dunia.PUSAT:
+		lokasi(d[2], Vector2(d[0], d[1]), Color(d[3]).lightened(.35), true, Vector2(24, 16))
+	for i in w.dunia.jelajah.TEMPAT.size():
+		var d: Array = w.dunia.jelajah.TEMPAT[i]
+		var p := Vector2(d[0], d[1])
+		var tapak := Vector2.ZERO
+		match i:
+			1:
+				p.y -= 8
+				tapak = Vector2(10, 8)
+			2:
+				var observatorium: Vector3 = w.dunia.observatorium.position
+				p = Vector2(observatorium.x, observatorium.z)
+				tapak = Vector2(18, 15)
+			4:
+				p.x += 8
+				tapak = Vector2(5, 5)
+			5, 6:
+				p.y += 8
+				if i == 6:
+					tapak = Vector2(5, 5)
+			9:
+				p.y -= 9
+				tapak = Vector2(17, 9)
+			11:
+				p.y += 7
+				tapak = Vector2(20, 5)
+		lokasi(d[2], p, Color("a6efd5"), true, tapak)
+	for d in w.dunia.jelajah.lokasi_fasilitas:
+		lokasi(d[0], d[1], Color(d[2]).lightened(.28), false, d[3])
+	for x in [14, 26, 46]:
+		lokasi("Rumah Kampung Hijau", Vector2(x, 20), Color("ffc6a8"), false, Vector2(9, 6))
+	lokasi("Kampung Hijau", Vector2(27, 25), Color("ffc6a8"))
+	lokasi("Plaza", Vector2(0, 13), KREM, true)
+	lokasi("Taman Inovasi", Vector2(TAMAN.KOTA.x, TAMAN.KOTA.z), Color("9bdfa6"), true)
+	lokasi("Danau Konservasi", Vector2(-54, 19), AIR)
+	lokasi("Taman Warga", Vector2(-20, 9), Color("9bdfa6"), false, Vector2(11, 8))
+	lokasi("Jembatan Konservasi", Vector2(-36, 19), KREM)
+	lokasi("Jembatan Plaza", Vector2(0, 19), KREM)
+	var dermaga: Array = w.dunia.jelajah.TEMPAT[10]
+	for z in [-5, 5]:
+		for x in [5, 9, 13]:
+			lokasi("Gudang Dermaga Timur", Vector2(dermaga[0] + x, dermaga[1] + z), Color("edb88c"), false, Vector2(4, 4.5))
 
-func atur():
-	var layar=get_viewport_rect().size
-	skala=minf((layar.x-38)/620.,(layar.y-36)/554.) if besar else 1.65
-	size=Vector2(620,554)*skala if besar else Vector2(229,180)
-	position=(layar-size)*.5 if besar else Vector2(16,58)
-	z_index=30 if besar else 0
-	tombol.text="Tutup (M)" if besar else "M"
-	tombol.size=Vector2(91 if besar else 27,25)
-	tombol.position=Vector2(size.x-tombol.size.x-5,5)
-
-func _unhandled_input(e):
-	if e is InputEventKey and e.pressed and not e.echo:
-		if e.physical_keycode==KEY_M or (besar and e.physical_keycode==KEY_ESCAPE):
-			ubah()
-			get_viewport().set_input_as_handled()
-
-func pos(x,z):return Vector2(x,z)*skala+tengah
-func titik(p):return pos(p.x,p.z)
-func teks(p,s,u=14):
-	var font=ThemeDB.fallback_font
-	var asal=p+Vector2(-240,u*.36)
-	draw_string_outline(font,asal,s,HORIZONTAL_ALIGNMENT_CENTER,480,u,4,GELAP)
-	draw_string(font,asal,s,HORIZONTAL_ALIGNMENT_CENTER,480,u,Color.WHITE)
-func _process(_dt):
-	if besar and w.terkunci:
-		besar=false
-		atur()
-	queue_redraw()
-
-func _draw():
-	var j=w.dunia.jelajah
-	tengah=size*.5
-	if not besar:tengah-=Vector2(w.pemain.position.x,w.pemain.position.z)*skala
-	draw_rect(Rect2(Vector2.ZERO,size),AIR.darkened(.4))
-	var tepi=PackedVector2Array()
-	for i in 96:
-		var q=Vector2.RIGHT.rotated(i*TAU/96)
-		tepi.append(tengah+j.BATAS*skala*Vector2(sign(q.x)*sqrt(abs(q.x)),sign(q.y)*sqrt(abs(q.y))))
-	draw_colored_polygon(tepi,DARAT)
-	for a in ZONA:
-		var luas=Vector2(a[2],a[3])*skala
-		draw_rect(Rect2(pos(a[0],a[1])-luas*.5,luas),Color(a[4]))
-	draw_line(pos(-66,19),pos(4,19),AIR,6*skala)
-	draw_line(pos(-266,-10),pos(-209,-10),AIR,14*skala)
-	draw_circle(pos(-54,19),9*skala,AIR)
-	draw_circle(pos(99,115),7*skala,AIR)
+func gambar_wilayah():
+	var j = w.dunia.jelajah
 	for r in j.RUTE:
-		var garis=PackedVector2Array()
-		for a in r:garis.append(pos(a[0],a[1]))
-		draw_polyline(garis,Color("e4bd85"),2.6 if not besar else 1.7,true)
-	for a in j.UTAMA:draw_line(pos(a[0],a[1]),pos(a[2],a[3]),Color("fae0a7"),3.3 if not besar else 2.1,true)
-	if besar:
-		for i in j.TEMPAT.size():
-			var a=j.TEMPAT[i]
-			var q=pos(a[0],a[1])
-			draw_circle(q,4,GELAP)
-			draw_circle(q,2.8,Color("87ffdb") if i in w.kunjungan else KREM)
-			teks(Vector2(clampf(q.x,72,size.x-72),q.y+(-17 if abs(a[0])>195 else 17)),a[2],13)
-		teks(pos(0,-57),"Lab",13)
-		teks(pos(-49,-26),"Daur ulang",13)
-		teks(pos(46,-26),"Energi",13)
-		teks(pos(0,45),"Plaza",13)
-		teks(Vector2(size.x*.5,21),"Innovation & Nature Island",18)
-		teks(Vector2(size.x*.5,size.y-20),"Putih = kamu    •    Kuning = tujuan    •    Hijau = antar",14)
-	var kamu=titik(w.pemain.position)
-	var tujuan=titik(w.sasaran)
-	var warna=w.penanda.modulate if w.tahap!=22 else Color("c7a5ff")
-	var delta=tujuan-kamu
-	var batas=size*.5-Vector2(15,15)
-	var skala_tepi=maxf(absf(delta.x)/batas.x,absf(delta.y)/batas.y)
-	if not besar and skala_tepi>1:
-		tujuan=kamu+delta/skala_tepi
-		if tujuan.x>size.x-38 and tujuan.y<38:tujuan.y=39
-	if delta.length()>14:
-		draw_dashed_line(kamu,tujuan,warna,2.1,5)
-	draw_circle(tujuan,8+sin(w.t*4),GELAP)
-	draw_circle(tujuan,6,warna)
-	var arah=Vector2.UP.rotated(-w.badan.rotation.y)
-	for i in [12,9]:
-		draw_colored_polygon(PackedVector2Array([kamu+arah*i,kamu+arah.rotated(2.48)*i*.8,kamu+arah.rotated(-2.48)*i*.8]),Color.WHITE if i==9 else GELAP)
-	draw_rect(Rect2(Vector2.ZERO,size).grow(-1.5),KREM,false,3)
+		for i in r.size() - 1:
+			koridor(Vector2(r[i][0], r[i][1]), Vector2(r[i + 1][0], r[i + 1][1]), 27)
+	for d in penanda_lokasi:
+		bidang_bulat(d[1], 12 if d[3] else 8, warna_darat)
+	bidang(Rect2(-68, -48, 136, 106), warna_darat)
+	bidang(Rect2(-73, 55, 109, 41), warna_darat)
+	bidang(Rect2(-36, -49, 72, 11), warna_darat)
+	var taman := Vector2(TAMAN.KOTA.x, TAMAN.KOTA.z)
+	bidang(Rect2(taman - Vector2(40, 27.5), Vector2(80, 55)), Color("507e7b"))
+	bidang(Rect2(taman + Vector2(-37, -15), Vector2(52, 30)), Color("9d735e"))
+	bidang(Rect2(taman + Vector2(-30, -10), Vector2(38, 20)), Color("507e7b"))
+	for i in j.arus_teluk.titik.size() - 1:
+		var a: Vector2 = j.arus_teluk.titik[i]
+		var b: Vector2 = j.arus_teluk.titik[i + 1]
+		koridor(a, b, 13)
+	garis(Vector2(-240, -10), Vector2(-215, -10), AIR, 13.8)
+	garis(Vector2(-54, 19), Vector2(1, 19), AIR, 6.1)
+	var proyeksi_air := Transform2D(Vector2(skala, 0), Vector2(0, skala), tengah)
+	lapisan_peta.draw_polyline(proyeksi_air * j.arus_teluk.titik, AIR, maxf(1, j.arus_teluk.LEBAR * 2 * skala), true)
+	lapisan_peta.draw_circle(proyeksi(Vector2(-54, 19)), 9.4 * skala, AIR)
+	lapisan_peta.draw_set_transform(proyeksi(Vector2(99, 115)), 0.0, Vector2(2, 1))
+	lapisan_peta.draw_circle(Vector2.ZERO, 6.5 * skala, AIR, true, -1, true)
+	lapisan_peta.draw_set_transform(Vector2.ZERO)
+	for r in j.RUTE:
+		var jalur := PackedVector2Array()
+		for a in r:
+			jalur.append(proyeksi(Vector2(a[0], a[1])))
+		lapisan_peta.draw_polyline(jalur, Color("d9ba8d"), maxf(1, 3.5 * skala), true)
+	ruas(j.UTAMA, Color("ffe0a9"), 4.3)
+
+func gambar_tujuan():
+	if w.dipulihkan:
+		tanda(w.sasaran, w.penanda.modulate if w.tahap != 22 else Color("c7a5ff"), 5)

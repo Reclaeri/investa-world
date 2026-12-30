@@ -14,18 +14,19 @@ var dunia
 func bangun(pulau):
 	dunia = pulau
 	add_child(atap)
-	blok(Vector3(0,.13,0), Vector3(8,.4,7), "6e898c", true)
+	blok(Vector3(0,.13,0), Vector3(9.4,.4,7), "6e898c", true)
 	blok(Vector3(0,.13,-4), Vector3(2.6,.4,1.8), "6e898c", true)
 	for sisi in [-1,1]:
-		blok(Vector3(3.93*sisi,2.18,0), Vector3(.2,3.7,7), "cddbd1", true)
-		blok(Vector3(2.48*sisi,2.18,-3.44),Vector3(2.96,3.7,.22),"e1e9de",true)
-		blok(Vector3(2.96*sisi,2.55,3.44),Vector3(2.10,2.9,.22),"d6e2da",true)
-		blok(Vector3(2.95*sisi,2.54,3.31),Vector3(1.55,1.9,.08),"72959c")
+		blok(Vector3(4.63*sisi,2.80,0), Vector3(.2,4.94,7), "cddbd1", true)
+		blok(Vector3(2.84*sisi,2.80,-3.44),Vector3(3.68,4.94,.22),"e1e9de",true)
+		blok(Vector3(3.31*sisi,3.17,3.44),Vector3(2.81,4.14,.22),"d6e2da",true)
+		blok(Vector3(3.31*sisi,2.54,3.31),Vector3(2.09,1.9,.08),"72959c")
 	blok(Vector3(0,3.63,-3.44),Vector3(2.05,.82,.23),"4b808d",true)
-	blok(Vector3(0,.69,3.44),Vector3(8,.73,.24),"476877",true)
-	blok(Vector3(0,3.60,3.44),Vector3(4.1,.84,.24),"476877",true)
-	blok(Vector3(0,4.02,0),Vector3(8.5,.28,7.5),"4f8894",false,atap)
-	dunia.bulat(Vector3(0,4.13,0),Vector3(7.5,4.5,6.9),"5488a5",atap)
+	blok(Vector3(0,4.65,-3.44),Vector3(2.05,1.23,.23),"4b808d",true)
+	blok(Vector3(0,.69,3.44),Vector3(9.4,.73,.24),"476877",true)
+	blok(Vector3(0,4.22,3.44),Vector3(4.1,2.08,.24),"476877",true)
+	blok(Vector3(0,5.30,0),Vector3(10.1,.35,8.15),"4f8894",false,atap)
+	dunia.bulat(Vector3(0,5.55,0),Vector3(9.15,5.75,7.55),"5488a5",atap)
 	blok(Vector3(-2.62,1.0,2.06),Vector3(1.85,1.35,.85),"446675",true)
 	blok(Vector3(-2.62,1.72,2.06),Vector3(1.98,.15,.9),"a8c8c2")
 	for i in 3:

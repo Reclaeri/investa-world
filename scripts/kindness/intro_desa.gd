@@ -1,52 +1,38 @@
-extends "res://scripts/knowledge/intro.gd"
+extends "res://scripts/inti/intro_wilayah.gd"
 
-# Waktu hanya dipercepat selama tur. Kamera dan jam pemain dikembalikan oleh selesai().
+const BANGUNAN = preload("res://scripts/inti/bangunan_baru.gd")
+const TAMAN = preload("res://scripts/inti/taman_baru.gd")
+
 func _ready():
+	nama_wilayah = "KINDNESS VILLAGE"
 	var desa = get_parent()
 	var tujuan: Vector3 = desa.lurah.position
-	var ajakan = [
+	var sekolah := Vector3(BANGUNAN.DESA[0][1], 0, BANGUNAN.DESA[0][2])
+	var taman := TAMAN.DESA
+	var ajakan := [
 		"Temui Pak Lurah di depan balai untuk memulai misi.",
-		"Pak Lurah menunggumu di sawah. Ayo bantu perbaiki jembatan!",
-		"Temui Pak Lurah di kebun untuk menyiapkan festival.",
-		"Festival sudah siap. Nikmati desa atau kembali ke lobi."
+		"Temui Pak Lurah di sawah untuk membantu memperbaiki jembatan.",
+		"Temui Pak Lurah di perkebunan untuk menyiapkan festival.",
+		"Nikmati desa atau kembali ke lobi lewat gerbang."
 	]
 	adegan = [
-		["Selamat datang di Kindness Village!", "Pagi tiba. Warga mulai menyiapkan Festival Persahabatan.",
-			Vector3(-13,16,29),Vector3(6,8,18),Vector3(0,3,-5),6.1,8.0],
-		["Dari seberang sungai", "Warga melewati jembatan ini untuk membawa hasil panen.",
-			Vector3(16,9,14),Vector3(28,6,11),Vector3(33,2,0),8.0,9.0],
-		["Sawah Bu Tani", "Cabai dan wortel butuh air. Bantu Bu Tani menyiramnya, ya!",
-			Vector3(92,13,39),Vector3(107,5,45),Vector3(113,0.8,55),9.0,11.0],
-		["Waktunya memberi makan", "Sapi, kambing, dan ayam menunggu pakan di kandang.",
-			Vector3(-154,16,8),Vector3(-130,8,0),Vector3(-128,1,-22),11.0,13.0],
-		["Panen untuk tetangga", "Ambil keranjang buah dan bagikan kepada warga desa.",
-			Vector3(10,10,134),Vector3(13,5,151),Vector3(25,3,157),14.0,16.5],
-		["Panggung persahabatan", "Saat lampu menyala, warga akan berkumpul untuk bermain musik.",
-			Vector3(-29,7,30),Vector3(-17,4,24),Vector3(-20,2.6,14),17.5,20.0],
-		["Ayo bantu warga!" if desa.misi_ke<3 else "Selamat menjelajah!", ajakan[desa.misi_ke],
-			tujuan+Vector3(6,5,9),tujuan+Vector3(1,2.3,5),tujuan+Vector3.UP*1.25,desa.waktu_desa.jam,desa.waktu_desa.jam]
+		["Balai Desa", "Di depan balai, Pak Lurah mengajak warga menyiapkan Festival Persahabatan.",
+			Vector3(20, 19, 20), Vector3(5, 11, 12), Vector3(0, 3, -12), 8.5, 9.0],
+		["SD Desa Kebaikan", "Sekolah desa ada di dekat warung dan jalan menuju perkebunan.",
+			sekolah + Vector3(-15, 14, -28), sekolah + Vector3(5, 10, -21), sekolah + Vector3(0, 3, 1), 9.0, 9.4],
+		["Taman Desa", "Coba ayunan, naiki rumah pohon, atau main bola di lapangan.",
+			taman + Vector3(17, 35, -24), taman + Vector3(23, 29, -20), taman + Vector3(-5, 1.5, 0), 9.4, 9.8],
+		["Jembatan dan kincir air", "Jembatan menghubungkan jalan desa dengan sawah dan penggilingan.",
+			Vector3(53, 24, 17), Vector3(50, 18, 12), Vector3(33, 2, -4), 9.8, 10.2],
+		["Sawah & Ladang", "Rawat petak sayur bersama Bu Tani dan ambil beras di lumbung sawah.",
+			Vector3(179, 31, 64), Vector3(173, 23, 59), Vector3(144, 1, 39), 10.2, 10.7],
+		["Peternakan", "Beri makan ternak lalu kumpulkan telur dan susu untuk festival.",
+			Vector3(-172, 35, -29), Vector3(-162, 26, -20), Vector3(-138, 1, 5), 10.7, 11.1],
+		["Perkebunan Buah", "Ambil buah di kebun dan bagikan kepada warga.",
+			Vector3(37, 30, 171), Vector3(25, 24, 164), Vector3(4, 2, 139), 11.1, 11.5],
+		["Panggung Festival", "Bersihkan panggung dan siapkan hiasan sebelum warga berkumpul.",
+			Vector3(-3, 14, 37), Vector3(-20, 9, 31), Vector3(-20, 3, 14), 11.5, 12.0],
+		["Ayo bantu warga!" if desa.misi_ke < 3 else "Selamat menjelajah!", ajakan[desa.misi_ke],
+			tujuan + Vector3(6, 5, 9), tujuan + Vector3(1, 2.3, 5), tujuan + Vector3.UP * 1.25,
+			desa.waktu_desa.jam, desa.waktu_desa.jam]
 	]
-
-func mulai():
-	super.mulai()
-	kamera.fov = 62
-	for label in get_parent().find_children("*","Label3D",true,false):
-		if label.visible:
-			label.hide()
-			disembunyikan.append(label)
-	var nomor = Label.new()
-	lapis.add_child(nomor)
-	nomor.position = Vector2(20,13)
-	nomor.add_theme_font_size_override("font_size",21)
-	nomor.add_theme_color_override("font_color",Color("ffda80"))
-	nomor.name = "Nomor"
-	
-func _process(delta: float):
-	super._process(delta)
-	if jalan and not is_queued_for_deletion():
-		lapis.get_node("Nomor").text = "KINDNESS VILLAGE    %02d / %02d" % [mini(1+int(waktu/LAMA),adegan.size()),adegan.size()]
-
-func _unhandled_input(e):
-	if jalan and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE:
-		get_viewport().set_input_as_handled()
-		selesai()

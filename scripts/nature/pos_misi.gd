@@ -3,12 +3,7 @@ extends Node3D
 signal hasil(berhasil: bool)
 
 const WARNA = {6: Color("52c9bb"), 12: Color("78b5ff"), 21: Color("ffcd70")}
-const DATA_BUKTI = [
-	["Tanggal festival", ["9 Mei", "12 Mei", "3 Mei"], 1],
-	["Lokasi festival", ["Taman Warga", "Dermaga", "Observatorium"], 0],
-	["Sumber pengumuman", ["Chat berantai", "Foto lama", "Poster resmi panitia"], 2],
-	["Tanggal foto bukti", ["5 Mei", "3 Mei", "12 Mei"], 1]
-]
+const POSTER = preload("res://aset/nature/paket/Investakidz_Innovation_Nature_Island/Digital_Detective/Evidence_Images/04_Official_Environmental_Festival_Poster.png")
 var hamparan: CanvasLayer
 var kamera: Camera3D
 var kamera_awal: Camera3D
@@ -59,8 +54,18 @@ func bangun(dunia, id: int, nomor: int, tuntas: bool, tujuan: bool):
 		12:
 			dunia.b(Vector3(0, 1.15, 0), Vector3(1.35, 0.85, 0.16), "204064", false, self)
 			indikator = dunia.b(Vector3(0, 1.15, 0.09), Vector3(1.18, 0.69, 0.035), "78b5ff", false, self)
-			for i in 3:
-				dunia.b(Vector3(0, 1.32 - i * 0.14, 0.12), Vector3(0.7 - i * 0.12, 0.035, 0.02), "28486a", false, self)
+			var gambar := MeshInstance3D.new()
+			var lembar := QuadMesh.new()
+			lembar.size = Vector2(.47,.63)
+			var bahan := StandardMaterial3D.new()
+			bahan.albedo_texture = POSTER
+			bahan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			lembar.material = bahan
+			gambar.mesh = lembar
+			gambar.position = Vector3(0,1.15,.12)
+			gambar.name = "PosterFestival"
+			gambar.visible = tuntas
+			add_child(gambar)
 		21:
 			indikator = dunia.bulat(Vector3(0, 0.98, 0), Vector3(0.52, 0.65, 0.52), "ffd28b", self)
 			dunia.b(Vector3(0, 1.34, 0), Vector3(0.55, 0.1, 0.55), "354c64", false, self)
@@ -151,9 +156,8 @@ func mulai(desa, id: int, nomor: int, total: int):
 			tambah_tombol(isi, "Uji aliran", tekan.bind(0))
 			lihat_air()
 		12:
-			pesan.text = DATA_BUKTI[urutan][0]
-			for i in 3:
-				tambah_tombol(isi, DATA_BUKTI[urutan][1][i], tekan.bind(i))
+			pesan.text = "Pasang pengumuman resmi agar warga tahu lokasi dan tanggal festival."
+			tambah_tombol(isi, "Pasang pengumuman", tekan.bind(0))
 		21:
 			for i in 2 + jenjang:
 				susunan.append((urutan + i * 2) % 3)
@@ -251,9 +255,14 @@ func tekan(i: int):
 				pesan.text += "\nDekatkan aliran kedua petak ke kebutuhannya."
 				return
 		12:
-			if i != DATA_BUKTI[urutan][2]:
-				pesan.text = "%s? Cek lagi bukti dari misi." % DATA_BUKTI[urutan][0]
-				return
+			var poster := get_node("PosterFestival") as Node3D
+			poster.show()
+			poster.scale = Vector3.ONE * .35
+			var pasang := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			pasang.tween_property(poster, "scale", Vector3.ONE, .45)
+			siap = false
+			await pasang.finished
+			siap = true
 		21:
 			if lihat_urutan > 0.0:
 				return
@@ -276,7 +285,7 @@ func tutup(berhasil: bool):
 		return
 	siap = false
 	if berhasil:
-		pesan.text = {6:"Aliran terbuka!", 12:"Pengumuman terverifikasi!", 21:"Lampu menyala!"}[fase]
+		pesan.text = {6:"Aliran terbuka!", 12:"Pengumuman terpasang!", 21:"Lampu menyala!"}[fase]
 		indikator.material_override.emission_enabled = true
 		indikator.material_override.emission = Color("7ef4b6")
 		var kilau := create_tween()

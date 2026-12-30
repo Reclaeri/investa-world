@@ -1,3 +1,7 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+/aset.zip
+/misi4.zip
+/scenes.zip
+/scripts.zip

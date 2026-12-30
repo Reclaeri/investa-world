@@ -71,6 +71,20 @@ func mulai(desa):
 				gambar.mesh = bidang
 				n.add_child(gambar)
 				gambar.position = Vector3(0,-.35,.07)
+		elif i == 2 and not w.gambar_perbedaan.is_empty():
+			var foto := Image.new()
+			var id = w.gambar_perbedaan.keys()[0]
+			if foto.load_jpg_from_buffer(w.gambar_perbedaan[id]) == OK:
+				var gambar := MeshInstance3D.new()
+				var bidang := QuadMesh.new()
+				bidang.size = Vector2(.72,.36)
+				var bahan := StandardMaterial3D.new()
+				bahan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				bahan.albedo_texture = ImageTexture.create_from_image(foto)
+				bidang.material = bahan
+				gambar.mesh = bidang
+				n.add_child(gambar)
+				gambar.position = Vector3(0,-.35,.07)
 		if i > 0 and i < dipasang:
 			hubungkan(i)
 	var bar := VBoxContainer.new()
