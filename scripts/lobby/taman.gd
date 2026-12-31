@@ -2,7 +2,7 @@ extends RefCounted
 # Air mancur, pohon, pagar tanaman, lampu, pagar besi, dan mobil (semua mesh halus)
 const Mobil = preload("res://scripts/lobby/mobil.gd")
 
-static func mat(warna: Color, kasar := 0.8, logam := 0.0, nyala := 0.0, butir := false) -> StandardMaterial3D:
+static func mat(warna: Color, kasar := 0.8, logam := 0.0, nyala := 0.0, butir := false, relief := false) -> StandardMaterial3D:
 	var b = StandardMaterial3D.new()
 	b.albedo_color = warna
 	b.roughness = kasar
@@ -26,6 +26,28 @@ static func mat(warna: Color, kasar := 0.8, logam := 0.0, nyala := 0.0, butir :=
 		b.uv1_triplanar = true
 		b.uv1_world_triplanar = true
 		b.uv1_scale = Vector3.ONE * 0.5
+		if relief:
+			# Relief dan variasi kekasaran memakai noise yang sama dengan warna batu.
+			var normal := NoiseTexture2D.new()
+			normal.width = 128
+			normal.height = 128
+			normal.seamless = true
+			normal.noise = t.noise
+			normal.as_normal_map = true
+			normal.bump_strength = 1.0
+			b.normal_enabled = true
+			b.normal_texture = normal
+			b.normal_scale = 0.25
+			var rough := NoiseTexture2D.new()
+			rough.width = 128
+			rough.height = 128
+			rough.seamless = true
+			rough.noise = t.noise
+			var rentang := Gradient.new()
+			rentang.set_color(0, Color(0.8, 0.8, 0.8))
+			rentang.set_color(1, Color.WHITE)
+			rough.color_ramp = rentang
+			b.roughness_texture = rough
 	return b
 
 static func pasang(induk: Node, mesh: Mesh, pos: Vector3, bahan: Material) -> MeshInstance3D:
@@ -35,6 +57,18 @@ static func pasang(induk: Node, mesh: Mesh, pos: Vector3, bahan: Material) -> Me
 	m.material_override = bahan
 	induk.add_child(m)
 	return m
+
+static func pasang_berulang(induk: Node3D, mesh: Mesh, bahan: Material, posisi: Array[Vector3]):
+	var data := MultiMesh.new()
+	data.transform_format = MultiMesh.TRANSFORM_3D
+	data.mesh = mesh
+	data.instance_count = posisi.size()
+	for i in posisi.size():
+		data.set_instance_transform(i, Transform3D(Basis.IDENTITY, posisi[i]))
+	var hasil := MultiMeshInstance3D.new()
+	hasil.multimesh = data
+	hasil.material_override = bahan
+	induk.add_child(hasil)
 
 static func silinder(r: float, t: float, atas := -1.0) -> CylinderMesh:
 	var c = CylinderMesh.new()
@@ -77,11 +111,11 @@ static func padat(induk: Node, pos: Vector3, ukuran: Vector3):
 
 static func bangun(dunia: Node3D):
 	padat(dunia, Vector3(0, -0.5, 0), Vector3(110, 1, 110))   # lantai
-	var batu = mat(Color("efe6d6"), 0.7, 0.0, 0.0, true)
+	var batu = mat(Color("efe6d6"), 0.85, 0.0, 0.0, true, true)
 	var air = shader(AIR)
 	var hijau = mat(Color("5cbf45"), 0.9, 0.0, 0.0, true)
 	var hijau2 = mat(Color("3f9e3a"), 0.9, 0.0, 0.0, true)
-	var kayu = mat(Color("8a5a34"), 0.9, 0.0, 0.0, true)
+	var kayu = mat(Color("8a5a34"), 0.9, 0.0, 0.0, true, true)
 	var besi = mat(Color("2f3b4f"), 0.35, 0.7)
 	# Air mancur dan seluruh efeknya memakai skala yang sama.
 	var mancur = Node3D.new()
@@ -133,19 +167,26 @@ static func bangun(dunia: Node3D):
 			pasang(dunia, silinder(0.22, 4.4, 0.12), l + Vector3(0, 2.2, 0), besi)
 			pasang(dunia, bola(0.45), l + Vector3(0, 4.7, 0), mat(Color("fff0b0"), 0.3, 0.0, 1.6))
 			padat(dunia, l + Vector3(0, 2.2, 0), Vector3(0.5, 4.4, 0.5))
-	# pagar besi di tepi plaza (tengahnya terbuka menuju jalan)
+	# Pagar: geometri berulang digambar per sisi, collision tetap terpisah.
+	var mesh_tiang = silinder(0.11, 1.1)
+	var mesh_ujung = bola(0.18)
+	var emas = mat(Color("ffd23f"), 0.3, 0.8)
 	for sisi in 4:
 		var poros = Node3D.new()
 		poros.rotation.y = sisi * PI / 2
 		dunia.add_child(poros)
+		var titik_tiang: Array[Vector3] = []
+		var titik_ujung: Array[Vector3] = []
 		for arah in [-1, 1]:
 			for i in 9:
 				var x = arah * (6.0 + i * 1.6)
-				pasang(poros, silinder(0.11, 1.1), Vector3(x, 0.55, -20.4), besi)
-				pasang(poros, bola(0.18), Vector3(x, 1.2, -20.4), mat(Color("ffd23f"), 0.3, 0.8))
+				titik_tiang.append(Vector3(x, 0.55, -20.4))
+				titik_ujung.append(Vector3(x, 1.2, -20.4))
 			for y in [0.55, 0.95]:
 				pasang(poros, bulat(Vector3(12.8, 0.1, 0.1), 0.05), Vector3(arah * 12.4, y, -20.4), besi)
 			padat(poros, Vector3(arah * 12.4, 0.55, -20.4), Vector3(12.8, 1.1, 0.25))
+		pasang_berulang(poros, mesh_tiang, besi, titik_tiang)
+		pasang_berulang(poros, mesh_ujung, emas, titik_ujung)
 	# mobil: 2 lajur berlawanan arah
 	var cat = ["e8483f", "2f8be0", "ffc02e", "35b36b", "9a6ae0", "ff7fa8", "f4f4f4", "ff8a2a"]
 	for i in 8:

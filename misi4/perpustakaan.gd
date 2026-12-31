@@ -790,7 +790,7 @@ func _physics_process(delta):
 			jarak = j
 			dekat = i
 	super._physics_process(delta)
-	petunjuk.text = "" if terkunci or dekat >= 0 else "WASD gerak, panah / klik kanan kamera. Dekati benda untuk berinteraksi"
+	petunjuk.text = "" if terkunci or dekat >= 0 else "WASD gerak, Shift sprint, panah / klik kanan kamera. Dekati benda untuk berinteraksi"
 
 func _process(delta):
 	_rendahkan_penghalang()

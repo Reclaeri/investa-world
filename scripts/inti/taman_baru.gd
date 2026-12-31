@@ -9,6 +9,7 @@ var bola: RigidBody3D
 var awal_bola := Vector3.ZERO
 var asal := Vector3.INF
 var tombol: Button
+=======
 var t := 0.0
 
 func _ready():
@@ -17,6 +18,7 @@ func _ready():
 	else: taman_desa(DESA)
 	tombol = w.tombol(w.ui, "Ke Taman", pindah)
 	tombol.position = Vector2(18, 390)
+=======
 	var npc = preload("res://scripts/inti/npc_ramai.gd").new()
 	npc.w = w
 	npc.taman = self
@@ -32,6 +34,7 @@ func pindah():
 		asal = Vector3.INF
 		tombol.text = "Ke Taman"
 
+=======
 func k(p: Vector3, s: Vector3, c: String, padat := false, induk: Node = self) -> Node3D:
 	return w.balok(p, s, Color(c), padat, induk)
 
@@ -218,6 +221,7 @@ func _process(delta: float):
 	for i in putar.size():
 		putar[i].rotation = Vector3(sin(t + i) * 0.3, t * (0.5 + i * 0.3), cos(t + i) * 0.3)
 	tombol.visible = not w.terkunci
+=======
 	if bola:
 		var arah: Vector3 = bola.global_position - w.pemain.global_position - Vector3.UP * 0.5
 		if arah.length() < 1.3:

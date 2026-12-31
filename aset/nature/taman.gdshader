@@ -57,5 +57,7 @@ void fragment(){
   c=mix(lumpur*(.85+.29*halus(p*4.5)),c,smoothstep(.20,batas,tepi_air));
  }
  ALBEDO=c;
- ROUGHNESS=.96-d.r*.23;
+ vec2 grad=vec2(halus(p*vec2(14.,6.)+vec2(.12,0.)),halus(p*vec2(14.,6.)+vec2(0.,.12)))-mikro;
+ NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(-grad.x,0.,-grad.y)*.16);
+ ROUGHNESS=clamp(.96-d.r*.23+(mikro-.5)*.06,0.,1.);
 }

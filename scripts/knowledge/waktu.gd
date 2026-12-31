@@ -24,8 +24,7 @@ func _ready():
 		gedung_model = load("res://scripts/knowledge/gedung_model.gd")
 	jam = jam_dunia
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	env.adjustment_enabled = true
-	env.adjustment_saturation = 0.9
+	preload("res://scripts/inti/warna_dunia.gd").terapkan(env, get_parent().lokasi)
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	env.fog_density = 0.0028

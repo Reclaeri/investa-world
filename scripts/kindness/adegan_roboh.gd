@@ -10,6 +10,10 @@ var kilat := ColorRect.new()
 var gelap := ColorRect.new()
 var hujan := CPUParticles3D.new()
 var tween: Tween
+var gerak_kamera: Tween
+var guncangan: Tween
+var kamera_asal: Camera3D
+var ui_tersembunyi: Array[CanvasLayer] = []
 var sudah := false
 
 func _init(dunia):
@@ -24,17 +28,9 @@ func _ready():
 		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gelap.color = Color(0.05, 0.09, 0.2, 0.0)
 	kilat.color = Color(1, 1, 1, 0.0)
-	# pita hitam atas dan bawah ala film
-	for atas in [true, false]:
-		var pita := ColorRect.new()
-		pita.color = Color.BLACK
-		add_child(pita)
-		pita.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE if atas else Control.PRESET_BOTTOM_WIDE)
-		if atas:
-			pita.offset_bottom = 70
-		else:
-			pita.offset_top = -90
+	preload("res://scripts/inti/sinematik.gd").pasang_pita(self, 70.0, 90.0)
 	add_child(teks)
+	teks.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	teks.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	teks.offset_top = -80
 	teks.offset_bottom = -10
@@ -66,21 +62,31 @@ func _ready():
 	hujan.mesh.material.albedo_color = Color("cfe4ff")
 	hujan.position = Vector3(24, 15, 0)
 	w.add_child(hujan)
+	kamera_asal = get_viewport().get_camera_3d()
 	w.add_child(kamera)
+	kamera.fov = 54.0
 	kamera.look_at_from_position(Vector3(42, 14, 18), Vector3(24, 1, 0))
 	kamera.make_current()
 	_putar()
 
 # sembunyikan tombol dan kartu misi selama cutscene
 func _tampilkan_ui(on: bool):
-	for c in w.find_children("*", "CanvasLayer", true, false):
-		if c != self:
-			c.visible = on
+	if not on:
+		for c in w.find_children("*", "CanvasLayer", true, false):
+			if c != self and c.visible:
+				ui_tersembunyi.append(c)
+				c.hide()
+	else:
+		for c in ui_tersembunyi:
+			if is_instance_valid(c): c.show()
+		ui_tersembunyi.clear()
 
 func _sorot(dari: Vector3, ke: Vector3, lama: float):
 	kamera.look_at_from_position(dari, Vector3(24, 1, 0))
-	var t: Tween = create_tween()
-	t.tween_method(func(v: float): kamera.look_at_from_position(dari.lerp(ke, v), Vector3(24, 1, 0)), 0.0, 1.0, lama)
+	if gerak_kamera and gerak_kamera.is_running(): gerak_kamera.kill()
+	gerak_kamera = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	gerak_kamera.tween_method(func(v: float):
+		if is_instance_valid(kamera): kamera.look_at_from_position(dari.lerp(ke, v), Vector3(24, 1, 0)), 0.0, 1.0, lama)
 
 func _petir():
 	kilat.color.a = 0.85
@@ -88,8 +94,9 @@ func _petir():
 	w.bunyi([90, 70, 55, 45])
 
 func _guncang(kuat: float, lama: float):
-	var t: Tween = create_tween()
-	t.tween_method(func(v: float):
+	if guncangan and guncangan.is_running(): guncangan.kill()
+	guncangan = create_tween()
+	guncangan.tween_method(func(v: float):
 		kamera.h_offset = sin(v * 70.0) * kuat * (1.0 - v)
 		kamera.v_offset = cos(v * 55.0) * kuat * (1.0 - v), 0.0, 1.0, lama)
 
@@ -132,13 +139,16 @@ func _putar():
 
 func _unhandled_input(e):
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_ENTER, KEY_ESCAPE]:
+		get_viewport().set_input_as_handled()
 		akhiri()
 
 func akhiri():
 	if sudah:
 		return
 	sudah = true
-	tween.kill()
+	if tween and tween.is_running(): tween.kill()
+	if gerak_kamera and gerak_kamera.is_running(): gerak_kamera.kill()
+	if guncangan and guncangan.is_running(): guncangan.kill()
 	var j = w.jembatan
 	j.atur_batas(0)
 	for i in 4:   # pastikan semua bagian dalam keadaan roboh
@@ -148,7 +158,7 @@ func akhiri():
 		t.tween_property(j.bagian[i], "rotation", r[1], 0.3)
 	hujan.queue_free()
 	kamera.queue_free()
-	w.pemain.get_parent().pivot.get_child(0).get_child(0).make_current()
+	if is_instance_valid(kamera_asal): kamera_asal.make_current()
 	_tampilkan_ui(true)
 	selesai.emit()
 	queue_free()

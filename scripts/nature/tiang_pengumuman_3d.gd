@@ -39,6 +39,8 @@ func mulai(desa, nomor: int, sudah: bool, tujuan: bool):
 	penunjuk.font_size = 36
 	penunjuk.outline_size = 8
 	penunjuk.text = "E  ↑"
+=======
+	penunjuk.text = "↑" if DisplayServer.is_touchscreen_available() else "E  ↑"
 	penunjuk.visible = aktif
 	w.ui.add_child(pesan)
 	pesan.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -107,6 +109,20 @@ func _physics_process(delta: float):
 	else:
 		fraksi = minf(1, fraksi + delta / 2.5)
 		pesan.text = "E  Tahan untuk memanjat." if naik else "Turun dari tiang."
+=======
+	pesan.visible = aktif and w.ui.visible and (not gerak.is_empty() or w.pemain.global_position.distance_to(target()) < 3.0)
+	if not aktif:
+		return
+	if gerak.is_empty():
+		var petunjuk := "Nyalakan layar." if di_atas() else "Mulai memanjat tiang."
+		pesan.text = (petunjuk if DisplayServer.is_touchscreen_available() else "E  " + petunjuk) + "   %d/%d" % [urutan + 1, w.total_pos()]
+		return
+	var naik := gerak == "naik"
+	if naik and not DisplayServer.is_touchscreen_available() and not Input.is_physical_key_pressed(KEY_E):
+		pesan.text = "Tahan E untuk melanjutkan panjatan."
+	else:
+		fraksi = minf(1, fraksi + delta / 2.5)
+		pesan.text = ("Memanjat tiang." if DisplayServer.is_touchscreen_available() else "E  Tahan untuk memanjat.") if naik else "Turun dari tiang."
 	w.pemain.velocity = Vector3.ZERO
 	w.pemain.global_position = awal.lerp(akhir, fraksi)
 	w.badan.rotation.z = sin(fraksi * TAU * 5) * .06

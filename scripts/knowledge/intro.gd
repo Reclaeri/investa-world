@@ -30,6 +30,9 @@ func _process(delta: float):
 	var w := get_parent()
 	if not jalan:
 		if not w.terkunci:
+			if w.has_method("perlu_intro_peta") and not w.perlu_intro_peta():
+				queue_free()
+				return
 			mulai()
 		return
 	waktu += delta
@@ -39,18 +42,21 @@ func _process(delta: float):
 		return
 	var d: Array = adegan[i]
 	var f := waktu / LAMA - i
-	kamera.look_at_from_position(d[2].lerp(d[3], smoothstep(0.0, 1.0, f)), d[4])
+	var posisi: Vector3 = d[2].lerp(d[3], smoothstep(0.0, 1.0, f))
+	posisi.y += sin(PI * f) * minf(d[2].distance_to(d[3]) * 0.025, 0.8)
+	kamera.look_at_from_position(posisi, d[4])
 	judul.text = d[0]
 	var jam_kota := w.get_node_or_null("Waktu")
 	if jam_kota:
 		jam_kota.jam = lerpf(d[5], d[6], f) if d.size() > 5 else 9.0
 	isi.text = d[1]
-	tirai.color.a = 1.0 - clampf(minf(f, 1.0 - f) * 8.0, 0.0, 1.0)
+	tirai.color.a = 1.0 - smoothstep(0.0, 0.13, minf(f, 1.0 - f))
 
 func mulai():
 	var w := get_parent()
 	jalan = true
 	kamera.far = 1000.0
+	kamera.fov = 58.0
 	kamera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if w.has_node("Waktu"):
 		jam_awal = w.get_node("Waktu").jam
@@ -62,19 +68,15 @@ func mulai():
 			c.visible = false
 			disembunyikan.append(c)
 	add_child(kamera)
+	kamera.look_at_from_position(adegan[0][2], adegan[0][4])
 	kamera.make_current()
 	lapis.layer = 20
 	add_child(lapis)
 	tirai.color = Color(0, 0, 0, 1)
+	tirai.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lapis.add_child(tirai)
 	tirai.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for d in [[Control.PRESET_TOP_WIDE, 0, 56], [Control.PRESET_BOTTOM_WIDE, -150, 0]]:
-		var bilah := ColorRect.new()
-		bilah.color = Color(0.03, 0.05, 0.1, 0.8)
-		lapis.add_child(bilah)
-		bilah.set_anchors_and_offsets_preset(d[0])
-		bilah.offset_top = d[1]
-		bilah.offset_bottom = d[2]
+	preload("res://scripts/inti/sinematik.gd").pasang_pita(lapis, 56.0, 150.0)
 	for d in [[judul, -138, 38, Color("ffd66b")], [isi, -82, 24, Color.WHITE]]:
 		var l: Label = d[0]
 		lapis.add_child(l)
@@ -83,8 +85,11 @@ func mulai():
 		l.offset_bottom = d[1] + 50
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		l.add_theme_font_size_override("font_size", d[2])
 		l.add_theme_color_override("font_color", d[3])
+		l.add_theme_color_override("font_outline_color", Color("101c2e"))
+		l.add_theme_constant_override("outline_size", 3)
 	var lewati := Button.new()
 	lewati.text = "  Lewati  >>  "
 	lapis.add_child(lewati)
@@ -95,16 +100,30 @@ func mulai():
 	lewati.add_theme_font_size_override("font_size", 24)
 	lewati.pressed.connect(selesai)
 
+func _unhandled_input(e: InputEvent):
+	if jalan and e.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		selesai()
+
 func selesai():
 	if is_queued_for_deletion(): return
 	set_process(false)
+	var dunia := get_parent()
+	if is_instance_valid(dunia) and dunia.has_method("catat_intro_selesai"):
+		dunia.catat_intro_selesai()
 	if get_parent().has_node("Waktu"):
 		get_parent().get_node("Waktu").jam = jam_awal
 		get_parent().get_node("Waktu").tur = false
 		get_parent().get_node("Waktu").jeda = 0.0
-	if lama_kamera:
+	if is_instance_valid(lama_kamera):
 		lama_kamera.make_current()
 	for c in disembunyikan:
-		c.visible = true
+		if is_instance_valid(c): c.visible = true
 	get_parent().terkunci = false
 	queue_free()
+
+func _exit_tree() -> void:
+	# Intro yang tidak jadi diputar belum memasang kamera dan UI ke scene tree.
+	for node in [kamera, lapis, judul, isi, tirai]:
+		if is_instance_valid(node) and node.get_parent() == null:
+			node.free()

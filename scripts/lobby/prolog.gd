@@ -5,7 +5,7 @@ func _ready():
 	adegan = [
 		["Investakidz World", "Kamu bermain sebagai Raka. Empat portal menantimu di plaza!",
 			Vector3(17,20,25),Vector3(0,13,22),Vector3(0,3,-6)],
-		["Langkah pertama", "Gunakan WASD atau tombol panah untuk berjalan. Ambil koin emas di jalan!",
+		["Langkah pertama", "Gunakan WASD untuk berjalan dan Shift untuk sprint. Ambil koin emas di jalan!",
 			Vector3(6,4,16),Vector3(3,2.8,16),Vector3(0,1,11)],
 		["Knowledge Island", "Masuk ke portal biru. Temui Kak Guru dan pecahkan teka-teki.",
 			Vector3(-1,6,-6),Vector3(-7,4,-9),Vector3(-7,4,-20)],

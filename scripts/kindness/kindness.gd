@@ -119,7 +119,10 @@ void fragment() {
 	vec3 jalur = pow(tanah,vec3(1.22))*mix(0.95,1.08,aus);
 	float semak = smoothstep(-0.45,0.5,tepi+0.36*(halus(p*5.0)-0.5));
 	ALBEDO = mix(jalur,rumput,semak);
-	ROUGHNESS = 1.0;
+	float relief = halus(p * 5.0);
+	vec2 grad = vec2(halus(p * 5.0 + vec2(0.12, 0.0)), halus(p * 5.0 + vec2(0.0, 0.12))) - relief;
+	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(-grad.x, 0.0, -grad.y) * 0.18);
+	ROUGHNESS = clamp(mix(0.88, 0.98, semak) + (relief - 0.5) * 0.04, 0.0, 1.0);
 	float s = length(p - vec2(8.0, 0.35)) + 1.0;
 	vec2 aliran = vec2(-0.001,0.0);
 	for (int i = 0; i < 11; i++) {
@@ -351,9 +354,10 @@ func _ready():
 		tombol(panel, "Lanjut ke cutscene akhir", pulihkan_pesta_lama)
 		tombol(panel, "Kembali ke desa", tutup_panel)
 		return
-	var intro = preload("res://scripts/kindness/intro_desa.gd").new()
-	intro.name = "IntroDesa"
-	add_child(intro)
+	if intro_boleh_dijadwalkan():
+		var intro = preload("res://scripts/kindness/intro_desa.gd").new()
+		intro.name = "IntroDesa"
+		add_child(intro)
 
 func simpan() -> bool:
 	return simpan_misi(ke if aktif else -1)
@@ -1750,7 +1754,7 @@ func _physics_process(delta):
 	bilah.max_value = maxi(langkah.size(), 1)
 	bilah.value = ke + proses
 	info.text = "%s    XP %d    Koin %d    Bintang %d" % [JENJANG[jenjang], xp, koin, bintang]
-	petunjuk.text = "E atau Spasi untuk berdiri" if duduk else "" if terkunci or tombol_bicara.visible else ("Tekan Sapu untuk menyapu" if DisplayServer.is_touchscreen_available() else "Klik kiri untuk menyapu; arahkan ke area kotor") if sapu_dipegang else "WASD gerak, scroll untuk zoom, ikuti cahaya kuning dan hijau"
+	petunjuk.text = "E atau Spasi untuk berdiri" if duduk else "" if terkunci or tombol_bicara.visible else ("Tekan Sapu untuk menyapu" if DisplayServer.is_touchscreen_available() else "Klik kiri untuk menyapu; arahkan ke area kotor") if sapu_dipegang else "WASD gerak, Shift sprint, scroll zoom, ikuti panah quest"
 	if aktif:
 		var jarak := INF
 		for x in benda:

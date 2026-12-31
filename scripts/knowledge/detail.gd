@@ -24,9 +24,13 @@ void fragment(){
 		vec2 f = fract(g);
 		if (mode==1) t = (0.7+0.4*f.y) * (0.9+0.2*acak(floor(g))) * (0.8+0.2*smoothstep(0.0,0.1,f.x));
 		else t = mix(0.86, 0.96+0.08*acak(floor(g)), step(0.05,f.x)*step(0.1,f.y));
+		// Relief lembut pada tepi bata dan genteng, tanpa menambah geometri.
+		vec2 tepi = (f - vec2(0.5)) * 0.12;
+		NORMAL_MAP = vec3(0.5 + tepi.x, 0.5 + tepi.y, 1.0);
 	}
 	ALBEDO = warna * t * (0.95+0.1*acak(floor(pw.xz*14.0+pw.y*9.0)));
-	ROUGHNESS = 0.9;
+	float butir = acak(floor(uv * 12.0));
+	ROUGHNESS = clamp((mode==2 ? 0.84 : 0.92) + (butir - 0.5) * 0.06, 0.0, 1.0);
 	EMISSION = ALBEDO * malam_kota * bersinar * (mode==1 ? 0.22 : 0.38);
 }"""
 

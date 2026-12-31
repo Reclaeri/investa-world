@@ -2,6 +2,7 @@ extends Node3D
 const AktivitasProgres = preload("res://scripts/knowledge/aktivitas_progres.gd")
 const KurirData = preload("res://scripts/knowledge/misi_paket.gd")
 const CelenganData = preload("res://scripts/knowledge/celengan.gd")
+const Pengaturan = preload("res://scripts/inti/pengaturan_data.gd")
 # Investakidz World: Main Plaza + 4 area misi, soal mengikuti jenjang pemain.
 
 const PULAU_ILMU = "res://scripts/knowledge/kota_baru.gd"
@@ -42,6 +43,18 @@ var info: Label
 var petunjuk: Label
 var panel: VBoxContainer
 var tombol_bicara: Button
+var tanda_quest: Label
+var jeda_tanda_quest := 0.0
+var kotak_objektif: PanelContainer
+var label_objektif: Label
+var bar_stamina: ProgressBar
+var tombol_sprint: Button
+var stamina := 100.0
+var sprint_aktif := false
+var sprint_sentuh := false
+var stamina_habis := false
+var jeda_pulih_stamina := 0.0
+var waktu_bar_stamina := 0.0
 var sentuh := {}
 var npc := {}
 static var selesai := {}
@@ -58,6 +71,7 @@ static var bintang := 0
 static var jarak_kamera := 12.0
 static var soal_tersimpan := {}
 static var area_terkunci := 0
+static var intro_tuntas := {}
 
 static func muat_progres():
 	var cfg = ConfigFile.new()
@@ -72,6 +86,7 @@ static func muat_progres():
 	koin_diambil = {}
 	soal_tersimpan = {}
 	area_terkunci = 0
+	intro_tuntas = {}
 	xp = 0
 	koin = 0
 	bintang = 0
@@ -80,6 +95,8 @@ static func muat_progres():
 		koin_diambil = cfg.get_value("global", "koin_diambil", {})
 		soal_tersimpan = cfg.get_value("global", "soal", {})
 		area_terkunci = clampi(int(cfg.get_value("global", "area_terkunci", 0)), 0, 4)
+		var catatan_intro = cfg.get_value("global", "intro_tuntas", {})
+		intro_tuntas = catatan_intro if catatan_intro is Dictionary else {}
 		xp = cfg.get_value("global", "xp", 0)
 		koin = cfg.get_value("global", "koin", 0)
 		bintang = cfg.get_value("global", "bintang", 0)
@@ -97,10 +114,13 @@ static func muat_progres():
 
 static func simpan_progres() -> bool:
 	var cfg = ConfigFile.new()
+	# Pertahankan data tambahan dari save lama atau update lain saat menulis progres.
+	cfg.load("user://progres_%d.cfg" % jenjang)
 	cfg.set_value("global", "selesai", selesai)
 	cfg.set_value("global", "koin_diambil", koin_diambil)
 	cfg.set_value("global", "soal", soal_tersimpan)
 	cfg.set_value("global", "area_terkunci", area_terkunci)
+	cfg.set_value("global", "intro_tuntas", intro_tuntas.duplicate())
 	cfg.set_value("global", "xp", xp)
 	cfg.set_value("global", "koin", koin)
 	cfg.set_value("global", "bintang", bintang)
@@ -115,6 +135,45 @@ static func simpan_progres() -> bool:
 	if hasil != OK:
 		push_warning("Progres tidak dapat disimpan")
 	return hasil == OK
+
+static func sudah_intro(area: int) -> bool:
+	if bool(intro_tuntas.get(area, false)): return true
+	# Save lama belum punya penanda intro, jadi kenali progres misi yang ada.
+	if area == 0:
+		if not intro_tuntas.is_empty() or not selesai.is_empty() or not soal_tersimpan.is_empty() or area_terkunci > 0 or xp > 0 or koin > 0 or bintang > 0:
+			return true
+		return sudah_intro(1) or sudah_intro(2) or sudah_intro(4)
+	if selesai.has(area): return true
+	if area == 1:
+		if soal_tersimpan.has(1) or not AktivitasProgres.tuntas.is_empty(): return true
+		if KurirData.sudah_hadiah or not KurirData.daftar_aktif.is_empty() or not KurirData.daftar_terakhir.is_empty(): return true
+		if CelenganData.tabungan > 0 or CelenganData.target >= 0 or not CelenganData.punya.is_empty(): return true
+		var buku: Dictionary = load("res://misi4/progres.gd").baca(jenjang)
+		return bool(buku.get("mulai", false)) or bool(buku.get("selesai", false)) or not buku.get("puzzle", []).is_empty() or not buku.get("halaman", []).is_empty()
+	if area == 2:
+		var desa := ConfigFile.new()
+		if desa.load("user://kindness_%d.cfg" % jenjang) != OK: return false
+		var langkah_desa := int(desa.get_value("misi", "langkah", -1))
+		var aktif_desa := bool(desa.get_value("misi", "aktif", langkah_desa >= 0))
+		return int(desa.get_value("misi", "selesai", 0)) > 0 or aktif_desa
+	if area == 4:
+		var alam := ConfigFile.new()
+		if alam.load("user://nature_%d.cfg" % jenjang) != OK: return false
+		var ambil_lama = alam.get_value("misi", "ambil", [])
+		return int(alam.get_value("misi", "tahap", 0)) > 0 or bool(alam.get_value("misi", "teluk", false)) or int(alam.get_value("misi", "tangkapan_teluk", 0)) > 0 or (ambil_lama is Array and not ambil_lama.is_empty())
+	return false
+
+func perlu_intro_peta() -> bool:
+	return not sudah_intro(lokasi)
+
+func intro_boleh_dijadwalkan() -> bool:
+	return not sudah_pilih or perlu_intro_peta()
+
+func catat_intro_selesai() -> void:
+	if bool(intro_tuntas.get(lokasi, false)): return
+	intro_tuntas[lokasi] = true
+	if not simpan_progres():
+		push_warning("Penanda intro belum berhasil disimpan")
 
 var balok_jawab: Array = []
 var misi_a := 0
@@ -141,6 +200,7 @@ var duduk := false
 var terkunci := true   # tidak bisa jalan saat menu/soal terbuka
 
 func _ready():
+	Pengaturan.muat()
 	var memori = OS.get_memory_info()
 	var sisa_ram = memori.get("free", -1)
 	var ram = memori.get("physical", -1)
@@ -189,6 +249,7 @@ func _ready():
 		e.glow_hdr_threshold = 1.2
 		e.adjustment_enabled = true
 		e.adjustment_saturation = 1.15
+	preload("res://scripts/inti/warna_dunia.gd").terapkan(env.environment, lokasi)
 	bangun_dunia()
 	buat_pemain()
 	buat_ui()
@@ -216,7 +277,13 @@ func _ready():
 	if lokasi <= 1:
 		var d = preload("res://scripts/inti/duduk.gd").new()
 		add_child(d)
+	# Kindness dan Nature membuat kontrol grafiknya sendiri setelah super._ready().
+	if lokasi in [0, 1, 3]:
+		var grafik = preload("res://scripts/inti/grafik.gd").new()
+		add_child(grafik)
+		grafik.tombol.hide()
 	suara = AudioStreamPlayer.new()
+	suara.bus = "Efek"
 	add_child(suara)
 	if lokasi == 4:
 		var alunan = load("res://aset/musik/nature.wav")
@@ -227,6 +294,7 @@ func _ready():
 			alunan.loop_end = int(alunan.get_length() * alunan.mix_rate)
 			var bgm = AudioStreamPlayer.new()
 			bgm.name = "MusikNature"
+			bgm.bus = "Musik"
 			bgm.stream = alunan
 			bgm.volume_db = -12.0
 			add_child(bgm)
@@ -261,6 +329,9 @@ func gerbang(p: Vector3, tujuan: int, teks: String, putar := 0.0):
 	var tirai = balok(Vector3(0, 3, 0), Vector3(4.8, 6, 0.15), warna, false, g)
 	tirai.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	tirai.material_override.albedo_color.a = 0.5
+	tirai.material_override.emission_enabled = true
+	tirai.material_override.emission = warna
+	tirai.material_override.emission_energy_multiplier = 1.35
 	Lobi.partikel(g, Vector3(0, 0.3, 0), warna.lightened(0.4), 60, 2.5, Vector3(0, 0.8, 0), 1.5, 15.0, 0.1, Vector3(2.4, 0.2, 0.3))
 	var tulisan_portal := teks
 	if lokasi == 0 and tujuan > 0 and area_terkunci > 0 and tujuan != area_terkunci:
@@ -277,10 +348,16 @@ func bangun_dunia():
 	elif lokasi == 1:
 		load(PULAU_ILMU).new(self).pulau()
 	else:
-		balok(Vector3(0, -0.55, 0), Vector3(100, 1, 100), Color("8cc265"), true)
+		var tanah = balok(Vector3(0, -0.55, 0), Vector3(100, 1, 100), Color("8cc265"), true)
+		if lokasi == 3:
+			tanah.material_override = preload("res://scripts/lobby/taman.gd").mat(Color("8cc265"), 0.95, 0.0, 0.0, true, true)
 	if lokasi != 0:
-		balok(Vector3(0, -0.03, 0), Vector3(40, 0.05, 40), tema.lightened(0.45))
-		balok(Vector3(0, -0.02, 0), Vector3(6, 0.05, 56), Color("d9c7a0"))
+		var plaza = balok(Vector3(0, -0.03, 0), Vector3(40, 0.05, 40), tema.lightened(0.45))
+		var jalan = balok(Vector3(0, -0.02, 0), Vector3(6, 0.05, 56), Color("d9c7a0"))
+		if lokasi == 3:
+			var bahan = preload("res://scripts/lobby/taman.gd")
+			plaza.material_override = bahan.mat(tema.lightened(0.45), 0.88, 0.0, 0.0, true, true)
+			jalan.material_override = bahan.mat(Color("d9c7a0"), 0.9, 0.0, 0.0, true, true)
 	# deretan gedung mengelilingi wilayah, jadi tidak terlihat ujung dunia
 	for i in ([] if lokasi == 1 else range(-4, 5) if lokasi > 1 else []):
 		for p in [Vector3(i * 9, 0, -38), Vector3(i * 9, 0, 38), Vector3(-38, 0, i * 9), Vector3(38, 0, i * 9)]:
@@ -330,6 +407,9 @@ func bangun_dunia():
 			if lokasi == 0:
 				tempat_koin = Vector3(0, 1, 10 + (i / 4) * 3.5).rotated(Vector3.UP, (i % 4) * PI / 2)
 			var c = balok(tempat_koin, Vector3(0.8, 0.8, 0.2), Color("ffd21f"))
+			c.material_override.emission_enabled = true
+			c.material_override.emission = Color("ffc329")
+			c.material_override.emission_energy_multiplier = 1.2
 			c.set_meta("id", id)
 			koin_dunia.append(c)
 
@@ -450,13 +530,125 @@ func buat_ui():
 	var jeda = load("res://scripts/inti/jeda.gd").new()
 	jeda.dunia = self
 	add_child(jeda)
-	tombol(baris, "☰  Menu", jeda.buka)
+	var tombol_menu := TextureButton.new()
+	tombol_menu.name = "TombolMenu"
+	tombol_menu.texture_normal = load("res://aset/ui/tombol_menu.png")
+	tombol_menu.ignore_texture_size = true
+	tombol_menu.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	tombol_menu.custom_minimum_size = Vector2(135, 45)
+	tombol_menu.focus_mode = Control.FOCUS_NONE
+	tombol_menu.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	tombol_menu.pressed.connect(jeda.buka)
+	tombol_menu.pivot_offset = Vector2(67.5, 22.5)
+	tombol_menu.mouse_entered.connect(func(): create_tween().tween_property(tombol_menu, "scale", Vector2.ONE * 1.06, 0.12))
+	tombol_menu.mouse_exited.connect(func(): create_tween().tween_property(tombol_menu, "scale", Vector2.ONE, 0.12))
+	tombol_menu.button_down.connect(func(): create_tween().tween_property(tombol_menu, "scale", Vector2.ONE * 0.96, 0.08))
+	tombol_menu.button_up.connect(func(): create_tween().tween_property(tombol_menu, "scale", Vector2.ONE, 0.12))
+	baris.add_child(tombol_menu)
 	var aksi = HBoxContainer.new()
 	aksi.name = "NavigasiAtas"
 	aksi.position = Vector2(16, 282 if lokasi in [2, 4] else 58)
 	ui.add_child(aksi)
 	if lokasi != 0:
-		tombol(aksi, "Quest", buka_daftar_quest)
+		var atlas := AtlasTexture.new()
+		atlas.atlas = load("res://aset/ui/tombol_quest.png")
+		atlas.region = Rect2(200, 125, 840, 930)
+		var quest := TextureButton.new()
+		quest.name = "TombolQuest"
+		quest.texture_normal = atlas
+		quest.ignore_texture_size = true
+		quest.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+		quest.custom_minimum_size = Vector2(52, 52)
+		quest.focus_mode = Control.FOCUS_NONE
+		quest.tooltip_text = "Quest: lihat daftar misi"
+		quest.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		quest.pressed.connect(buka_daftar_quest)
+		quest.pivot_offset = Vector2(26, 26)
+		quest.mouse_entered.connect(func(): create_tween().tween_property(quest, "scale", Vector2.ONE * 1.08, 0.12))
+		quest.mouse_exited.connect(func(): create_tween().tween_property(quest, "scale", Vector2.ONE, 0.12))
+		aksi.add_child(quest)
+		tanda_quest = Label.new()
+		tanda_quest.name = "TandaQuest"
+		tanda_quest.text = "!"
+		tanda_quest.position = Vector2(37, 1)
+		tanda_quest.size = Vector2(20, 20)
+		tanda_quest.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tanda_quest.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		tanda_quest.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tanda_quest.add_theme_font_size_override("font_size", 15)
+		tanda_quest.add_theme_color_override("font_color", Color.WHITE)
+		var warna_tanda := StyleBoxFlat.new()
+		warna_tanda.bg_color = Color("e93c45")
+		warna_tanda.border_color = Color.WHITE
+		warna_tanda.set_border_width_all(2)
+		warna_tanda.set_corner_radius_all(10)
+		tanda_quest.add_theme_stylebox_override("normal", warna_tanda)
+		tanda_quest.hide()
+		quest.add_child(tanda_quest)
+		kotak_objektif = PanelContainer.new()
+		kotak_objektif.name = "ObjektifQuest"
+		kotak_objektif.position = Vector2(16, 340 if lokasi in [2, 4] else 116)
+		kotak_objektif.custom_minimum_size.x = 230
+		kotak_objektif.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var gaya_objektif := StyleBoxFlat.new()
+		gaya_objektif.bg_color = Color("102c46dc")
+		gaya_objektif.border_color = Color("63c7ed")
+		gaya_objektif.set_border_width_all(2)
+		gaya_objektif.set_corner_radius_all(10)
+		gaya_objektif.set_content_margin_all(8)
+		kotak_objektif.add_theme_stylebox_override("panel", gaya_objektif)
+		ui.add_child(kotak_objektif)
+		label_objektif = Label.new()
+		label_objektif.name = "TeksObjektif"
+		label_objektif.custom_minimum_size.x = 214
+		label_objektif.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label_objektif.add_theme_font_size_override("font_size", 15)
+		label_objektif.add_theme_color_override("font_color", Color.WHITE)
+		label_objektif.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		kotak_objektif.add_child(label_objektif)
+		kotak_objektif.hide()
+	bar_stamina = ProgressBar.new()
+	bar_stamina.name = "Stamina"
+	bar_stamina.min_value = 0.0
+	bar_stamina.max_value = 100.0
+	bar_stamina.value = stamina
+	bar_stamina.show_percentage = false
+	bar_stamina.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(bar_stamina)
+	bar_stamina.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	bar_stamina.offset_left = -100
+	bar_stamina.offset_right = 100
+	bar_stamina.offset_top = -95
+	bar_stamina.offset_bottom = -78
+	var dasar_stamina := StyleBoxFlat.new()
+	dasar_stamina.bg_color = Color("152f47df")
+	dasar_stamina.set_corner_radius_all(8)
+	bar_stamina.add_theme_stylebox_override("background", dasar_stamina)
+	var isi_stamina := StyleBoxFlat.new()
+	isi_stamina.bg_color = Color("ffd04b")
+	isi_stamina.set_corner_radius_all(8)
+	bar_stamina.add_theme_stylebox_override("fill", isi_stamina)
+	var nama_stamina := Label.new()
+	nama_stamina.text = "Stamina"
+	nama_stamina.position = Vector2(0, -23)
+	nama_stamina.size = Vector2(200, 22)
+	nama_stamina.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	nama_stamina.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nama_stamina.add_theme_font_size_override("font_size", 15)
+	nama_stamina.add_theme_color_override("font_outline_color", Color("1d2b44"))
+	nama_stamina.add_theme_constant_override("outline_size", 4)
+	bar_stamina.add_child(nama_stamina)
+	bar_stamina.hide()
+	tombol_sprint = tombol(ui, "Sprint", func(): pass)
+	tombol_sprint.name = "TombolSprint"
+	tombol_sprint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	tombol_sprint.offset_left = -220
+	tombol_sprint.offset_right = -110
+	tombol_sprint.offset_top = -205
+	tombol_sprint.offset_bottom = -150
+	tombol_sprint.button_down.connect(func(): sprint_sentuh = true)
+	tombol_sprint.button_up.connect(func(): sprint_sentuh = false)
+	tombol_sprint.visible = DisplayServer.is_touchscreen_available()
 	var layar = get_viewport().get_visible_rect().size
 	var gambar = Image.create(90, 90, false, Image.FORMAT_RGBA8)
 	gambar.fill(Color(0.11, 0.17, 0.27, 0.5))
@@ -538,7 +730,7 @@ func menu_jenjang():
 			sudah_pilih = true
 			layar_penuh()
 			tutup_panel()
-			buka_prolog())
+			if perlu_intro_peta(): buka_prolog())
 
 func buka_prolog():
 	prolog_baru = false
@@ -581,7 +773,10 @@ func simpan_saat_ini() -> bool:
 	return lokal and global_berhasil
 
 func keluar_ke_menu():
-	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+	var hasil := preload("res://scripts/inti/loading.gd").mulai(get_tree(), "res://scenes/menu.tscn", "Menu utama")
+	if hasil != OK:
+		buka_panel("Menu belum bisa dibuka. Coba lagi.")
+		tombol(panel, "Kembali", tutup_panel)
 
 func daftar_quest() -> Array:
 	if lokasi == 0 or not SOAL.has(lokasi):
@@ -602,13 +797,38 @@ func daftar_quest() -> Array:
 func buka_daftar_quest():
 	if terkunci:
 		return
-	buka_panel("Daftar Quest")
-	var daftar = daftar_quest()
-	if daftar.is_empty():
-		tulisan(panel, "Belum ada quest di area ini.", 20)
+	var layar = load("res://scripts/inti/quest_ui.gd").new()
+	layar.name = "DaftarQuest"
+	layar.dunia = self
+	layar.daftar = daftar_quest()
+	terkunci = true
+	add_child(layar)
+
+func perbarui_tanda_quest():
+	if not is_instance_valid(tanda_quest): return
+	var tersedia := false
+	var daftar := daftar_quest()
 	for q in daftar:
-		tombol(panel, "%s  •  %s" % [q.judul, q.status], buka_detail_quest.bind(q))
-	tombol(panel, "Tutup", tutup_panel)
+		if q.get("status", "Selesai") != "Selesai":
+			tersedia = true
+			break
+	tanda_quest.visible = tersedia
+	if is_instance_valid(label_objektif):
+		var isi := teks_objektif_aktif(daftar)
+		var teks_baru := "OBJEKTIF\n" + isi
+		if label_objektif.text != teks_baru:
+			label_objektif.text = teks_baru
+			kotak_objektif.reset_size()
+		kotak_objektif.visible = not isi.is_empty() and not terkunci
+
+func teks_objektif_aktif(daftar: Array) -> String:
+	for q in daftar:
+		if q.get("status", "") != "Sedang berjalan": continue
+		var langkah: Array = q.get("langkah", [])
+		var indeks := int(q.get("sekarang", 0))
+		if indeks >= 0 and indeks < langkah.size():
+			return str(langkah[indeks])
+	return ""
 
 func buka_detail_quest(q: Dictionary):
 	buka_panel(q.judul + "  •  " + q.status)
@@ -734,6 +954,7 @@ func pindah(i: int):
 		return
 	if lokasi == 0 and i > 0 and area_terkunci > 0 and i != area_terkunci:
 		return
+	var kunci_awal := area_terkunci if lokasi == 0 and i > 0 else -1
 	if lokasi == 0 and i > 0:
 		var sebelumnya := area_terkunci
 		area_terkunci = i
@@ -756,27 +977,16 @@ func pindah(i: int):
 				tombol(panel, "Kembali", tutup_panel)
 				return
 	terkunci = true
-	var lapis = CanvasLayer.new()
-	lapis.layer = 10
-	get_tree().root.add_child(lapis)
-	var latar = ColorRect.new()
-	latar.color = AREA[i][2].darkened(0.55)
-	latar.set_anchors_preset(Control.PRESET_FULL_RECT)
-	lapis.add_child(latar)
-	var tengah = CenterContainer.new()
-	tengah.set_anchors_preset(Control.PRESET_FULL_RECT)
-	lapis.add_child(tengah)
-	var isi = VBoxContainer.new()
-	tengah.add_child(isi)
-	tulisan(isi, "Menuju %s..." % ("Lobby" if i == 0 else AREA[i][0]), 36)
-	var bar = ProgressBar.new()
-	bar.custom_minimum_size = Vector2(500, 28)
-	isi.add_child(bar)
-	var tw = lapis.create_tween()
-	tw.tween_property(bar, "value", 100.0, 1.3)
-	tw.tween_callback(get_tree().change_scene_to_file.bind("res://scenes/%s.tscn" % SCENE[i]))
-	tw.tween_interval(0.4)
-	tw.tween_callback(lapis.queue_free)
+	var nama: String = "Lobby" if i == 0 else AREA[i][0]
+	var hasil := preload("res://scripts/inti/loading.gd").mulai(get_tree(), "res://scenes/%s.tscn" % SCENE[i], nama, kunci_awal)
+	if hasil != OK:
+		var pesan := "Area belum bisa dibuka. Coba lagi."
+		if kunci_awal >= 0:
+			area_terkunci = kunci_awal
+			if not simpan_progres(): pesan += " Progres belum berhasil disimpan."
+		terkunci = false
+		buka_panel(pesan)
+		tombol(panel, "Kembali", tutup_panel)
 
 func area_npc() -> int:
 	if lokasi == 1 and not terkunci:
@@ -914,8 +1124,8 @@ func _unhandled_input(e):
 			lengan.spring_length = jarak_kamera
 	# Klik kanan ditahan untuk menggerakkan kamera bebas.
 	if e is InputEventMouseMotion and not terkunci and (e.button_mask & MOUSE_BUTTON_MASK_RIGHT):
-		pivot.rotation.y -= e.relative.x * 0.005
-		miringkan(-e.relative.y * 0.005)
+		pivot.rotation.y -= e.relative.x * 0.005 * Pengaturan.sens_x
+		miringkan(-e.relative.y * 0.005 * Pengaturan.sens_y * (-1.0 if Pengaturan.balik_y else 1.0))
 		if is_instance_valid(sepeda): sepeda.jeda_kamera = 1.5
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_E and not duduk:
 		buka_misi()
@@ -932,6 +1142,11 @@ func gerak_medan(arah: Vector3, _delta: float) -> Vector3:
 	return arah * laju
 
 func _physics_process(delta):
+	if is_instance_valid(tanda_quest):
+		jeda_tanda_quest -= delta
+		if jeda_tanda_quest <= 0.0:
+			jeda_tanda_quest = 0.75
+			perbarui_tanda_quest()
 	var guru_misi := get_node_or_null("GuruMisi") as Node3D
 	if guru_misi:
 		preload("res://scripts/inti/model_warga.gd").hadap_pemain(guru_misi, pemain, delta)
@@ -942,7 +1157,7 @@ func _physics_process(delta):
 	info.text = "%s    XP %d    Koin %d    Bintang %d    Misi %d/4" % [JENJANG[jenjang], xp, koin, bintang, selesai.size()]
 	var dekat = area_npc() > 0 and not terkunci and balok_jawab.is_empty()
 	perbarui_interaksi(dekat)
-	petunjuk.text = "" if terkunci or dekat else "WASD gerak, Spasi lompat, panah / klik kanan untuk kamera, scroll untuk zoom"
+	petunjuk.text = "" if terkunci or dekat else "WASD gerak, Shift sprint, Spasi lompat, panah / klik kanan kamera, scroll zoom"
 	var arah = Vector3.ZERO
 	var input_gerak := Vector2.ZERO
 	if not terkunci:
@@ -952,11 +1167,37 @@ func _physics_process(delta):
 		input_gerak = Vector2(tekan(KEY_D, KEY_D, "kanan") - tekan(KEY_A, KEY_A, "kiri"),
 			tekan(KEY_S, KEY_S, "mundur") - tekan(KEY_W, KEY_W, "maju")).normalized()
 		arah = Vector3(input_gerak.x, 0, input_gerak.y).rotated(Vector3.UP, pivot.rotation.y)
-	var gerak = gerak_medan(arah, delta)
-	pemain.floor_constant_speed = not badan.di_air
-	pemain.velocity.x = gerak.x
-	pemain.velocity.z = gerak.z
 	var naik_sepeda: bool = is_instance_valid(sepeda) and sepeda.dinaiki
+	var ingin_sprint := Input.is_physical_key_pressed(KEY_SHIFT) or sprint_sentuh
+	sprint_aktif = ingin_sprint and not stamina_habis and stamina > 0.0 and arah.length_squared() > 0.01 and not terkunci and not duduk and not naik_sepeda and not badan.di_air and pemain.is_on_floor()
+	if sprint_aktif:
+		stamina = maxf(0.0, stamina - 22.0 * delta)
+		jeda_pulih_stamina = 0.8
+		waktu_bar_stamina = 1.5
+		if stamina <= 0.0: stamina_habis = true
+	else:
+		jeda_pulih_stamina = maxf(0.0, jeda_pulih_stamina - delta)
+		if jeda_pulih_stamina <= 0.0: stamina = minf(100.0, stamina + 17.0 * delta)
+		if stamina_habis and stamina >= 20.0: stamina_habis = false
+		waktu_bar_stamina = maxf(0.0, waktu_bar_stamina - delta)
+	bar_stamina.value = stamina
+	bar_stamina.visible = not terkunci and not duduk and not naik_sepeda and (stamina < 99.9 or waktu_bar_stamina > 0.0)
+	tombol_sprint.visible = DisplayServer.is_touchscreen_available() and not terkunci and not duduk and not naik_sepeda
+	if not tombol_sprint.visible: sprint_sentuh = false
+	var gerak = gerak_medan(arah, delta)
+	if sprint_aktif and not badan.di_air:
+		gerak *= 1.45
+	pemain.floor_constant_speed = not badan.di_air
+	var kecepatan := Vector2(pemain.velocity.x, pemain.velocity.z)
+	var sasaran_gerak := Vector2(gerak.x, gerak.z)
+	if terkunci or duduk:
+		kecepatan = Vector2.ZERO
+	elif badan.di_air:
+		kecepatan = sasaran_gerak
+	else:
+		kecepatan = kecepatan.move_toward(sasaran_gerak, (45.0 if arah.length_squared() > 0.01 else 55.0) * delta)
+	pemain.velocity.x = kecepatan.x
+	pemain.velocity.z = kecepatan.y
 	if naik_sepeda:
 		sepeda.gerak(delta, input_gerak)
 		arah = Vector3.ZERO
@@ -1002,7 +1243,7 @@ func _physics_process(delta):
 				konfirmasi_portal(i)
 				break
 	if arah and not duduk:
-		badan.rotation.y = lerp_angle(badan.rotation.y, atan2(-arah.x, -arah.z), 12 * delta)
+		badan.rotation.y = lerp_angle(badan.rotation.y, atan2(-arah.x, -arah.z), minf(1.0, 12 * delta))
 
 func miringkan(d: float):
 	var lengan: SpringArm3D = pivot.get_child(0)

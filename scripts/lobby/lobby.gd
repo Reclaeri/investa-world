@@ -73,9 +73,11 @@ void fragment() {
 		u.x += mod(floor(u.y), 2.0) * 0.5;
 		vec2 f = abs(fract(u) - 0.5);
 		c *= (0.93 + 0.12 * acak(floor(u))) * (1.0 - 0.22 * smoothstep(0.46, 0.49, max(f.x, f.y)));
+		vec2 tepi = sign(fract(u) - 0.5) * smoothstep(vec2(0.38), vec2(0.49), f);
+		NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(-tepi.x, 0.0, -tepi.y) * 0.08);
 	}
 	ALBEDO = c;
-	ROUGHNESS = 0.85;
+	ROUGHNESS = clamp(0.82 + butir * 0.08, 0.76, 0.9);
 }"""
 const ALAS_KODE = """void fragment() {
 	vec2 a = abs(w.xz);
@@ -86,6 +88,10 @@ const ALAS_KODE = """void fragment() {
 	vec3 c = vec3(0.82, 0.74, 0.64) * (0.94 + 0.1 * acak(floor(u))) * nat;
 	float tepi = max(a.x, a.y);
 	float samping = min(a.x, a.y);
+	if (tepi <= 20.8 && samping <= 13.0) {
+		vec2 nat_normal = sign(fract(u) - 0.5) * smoothstep(vec2(0.38), vec2(0.49), f);
+		NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(-nat_normal.x, 0.0, -nat_normal.y) * 0.08);
+	}
 	float sepanjang = a.x > a.y ? w.z : w.x;
 	float halus2 = acak(floor(w.xz * 18.0));
 	if (tepi > 20.8) {
@@ -120,7 +126,10 @@ const ALAS_KODE = """void fragment() {
 		if (samping < 2.5 || abs(tepi - 41.0) < 1.4) c = vec3(0.83, 0.74, 0.62) * (0.9 + 0.15 * acak(floor(w.xz * 1.3)));
 	}
 	ALBEDO = c;
-	ROUGHNESS = 0.9;
+	// Batu plaza, aspal dan rumput punya respons cahaya yang berbeda.
+	float kasar = tepi > 20.8 ? 0.94 : 0.84;
+	if (samping > 13.0 && tepi <= 20.8 || tepi > 33.0) kasar = 0.98;
+	ROUGHNESS = clamp(kasar + (halus2 - 0.5) * 0.06, 0.0, 1.0);
 }"""
 # dinding gedung baru: bata + jendela berbingkai
 const GEDUNG_KODE = """uniform vec3 warna : source_color;
@@ -208,7 +217,7 @@ static func kota(dunia: Node3D):
 			lampu.emission = Color("ffe680")
 			kotak(poros, Vector3(x, 5.02, -26.8), Vector3(0.6, 0.22, 0.5), lampu)
 	# taman luar: pohon dan bangku
-	var kayu = polos(Color("8a5a34"))
+	var kayu = preload("res://scripts/lobby/taman.gd").mat(Color("8a5a34"), 0.9, 0.0, 0.0, true, true)
 	var daun = polos(Color("4fb043"))
 	var bulat = SphereMesh.new()
 	bulat.radius = 1.8

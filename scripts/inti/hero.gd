@@ -38,6 +38,7 @@ var bungkuk := 0.0      # badan membungkuk saat mengangkat / menaruh
 var sorak := 0.0        # sisa waktu lompat gembira
 var bersepeda := false
 var kayuh := 0.0
+var laju_visual := 0.0
 
 func atur_naik(naik: bool):
 	bersepeda = naik
@@ -70,10 +71,12 @@ var di_air := false
 
 func _process(delta):
 	var p := get_parent() as CharacterBody3D
-	var laju := Vector2(p.velocity.x, p.velocity.z).length() / 10.0
+	var target_laju := clampf(Vector2(p.velocity.x, p.velocity.z).length() / 10.0, 0.0, 1.5)
+	laju_visual = move_toward(laju_visual, target_laju, delta * 3.5)
+	var laju := laju_visual
 	var lantai := p.is_on_floor()
 	t += delta
-	fase += delta * 13.0 * laju
+	fase += delta * 10.0 * laju
 	if di_udara and lantai:
 		pantul = 1.0
 	di_udara = not lantai
@@ -81,19 +84,19 @@ func _process(delta):
 	bahan.set_shader_parameter("ayun", sin(fase))
 	bahan.set_shader_parameter("kuat", move_toward(float(bahan.get_shader_parameter("kuat") if bahan.get_shader_parameter("kuat") != null else 0.0), laju if lantai else 0.0, delta * 6.0))
 	bahan.set_shader_parameter("udara", lerpf(float(bahan.get_shader_parameter("udara") if bahan.get_shader_parameter("udara") != null else 0.0), 0.0 if lantai else 1.0, minf(delta * 12.0, 1.0)))
-	var napas := sin(t * 2.5) * 0.012 * (1.0 - laju)
-	var regang := clampf(p.velocity.y * 0.012, -0.08, 0.12) if not lantai else -0.18 * pantul
+	var napas := sin(t * 2.5) * 0.008 * (1.0 - minf(laju, 1.0))
+	var regang := clampf(p.velocity.y * 0.006, -0.04, 0.06) if not lantai else -0.07 * pantul
 	var sy := 1.0 + napas + regang
 	model.scale = Vector3(2.0 - sy, sy, 2.0 - sy) * SKALA_MODEL
-	model.position.y = absf(sin(fase)) * 0.08 * laju if lantai else 0.0
-	model.rotation = Vector3(0.14 * laju, PI, sin(fase) * 0.05 * laju)
+	model.position.y = absf(sin(fase)) * 0.035 * laju if lantai else 0.0
+	model.rotation = Vector3(0.075 * laju, PI, sin(fase) * 0.025 * laju)
 	var sedang_duduk: bool = p.get_parent().duduk
 	bahan.set_shader_parameter("duduk", 1.0 if sedang_duduk else 0.0)
 	if sedang_duduk:
 		bahan.set_shader_parameter("udara", 0.0)
 		bahan.set_shader_parameter("kuat", 0.0)
 		model.scale = Vector3.ONE * SKALA_MODEL
-		model.position.y = -0.22 if p.get_parent().lokasi == 1 else 0.0
+		model.position.y = -0.25 if p.get_parent().lokasi == 1 else -0.16
 		model.rotation = Vector3(0, PI, 0)
 	if bersepeda:
 		model.position.y = 0.38
@@ -105,7 +108,7 @@ func _process(delta):
 	if menyiram:   # sedikit membungkuk ke arah tanaman
 		model.rotation = Vector3(0.14, PI + sin(t * 3.0) * 0.07, 0)
 	bahan.set_shader_parameter("angkat", angkat)
-	preload("res://scripts/inti/animasi_remake.gd").pose(rangka, sin(kayuh) * 0.4 if bersepeda else sin(fase) * minf(laju, 1.0), "duduk" if sedang_duduk or bersepeda else "jalan", pegang or bersepeda)
+	preload("res://scripts/inti/animasi_remake.gd").pose(rangka, sin(kayuh) * 0.4 if bersepeda else sin(fase) * minf(laju, 1.0), "duduk" if sedang_duduk or bersepeda else "jalan", pegang or bersepeda, 1.0 - exp(-delta * 14.0))
 	if rangka and pegang:
 		var gerak_tangan := sin(t * 9.0) * 0.25 if menyapu else 0.0
 		preload("res://scripts/inti/animasi_remake.gd").putar(rangka, "upper_arm.R", Vector3(-0.9 - angkat + gerak_tangan, 0, 0))

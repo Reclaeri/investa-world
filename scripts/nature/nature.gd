@@ -168,7 +168,7 @@ func _ready():
 	tugas.hide() # Rincian misi tersedia lewat tombol Quest.
 	var peta=preload("res://scripts/nature/peta_mini.gd").new()
 	catatan=tulisan(ui,"",17)
-	catatan.position=Vector2(18,336)
+	catatan.position=Vector2(18,430)
 	peta.w=self
 	ui.add_child(peta)
 	peta_control=peta
@@ -220,6 +220,12 @@ func daftar_quest() -> Array:
 		hasil.append({"judul": "Misi %d: %s" % [13 + i, MISI[i]], "status": status, "langkah": urutan, "sekarang": sekarang})
 	return hasil
 
+func teks_objektif_aktif(daftar: Array) -> String:
+	var dasar := super.teks_objektif_aktif(daftar)
+	if dasar.is_empty() or not is_instance_valid(tugas): return dasar
+	var baris: PackedStringArray = str(tugas.text).split("\n")
+	return baris[1] if baris.size() > 1 and not baris[1].is_empty() else dasar
+
 func tujuan_quest() -> Vector3:
 	return sasaran if dipulihkan else Vector3.INF
 
@@ -237,6 +243,9 @@ func posisi_interaksi() -> Vector3:
 func teks_interaksi() -> String:
 	if tahap == 12 and area_npc() == 1:
 		return "E   Mulai pengejaran" if not pos_aktif else "E   Panjat / nyalakan layar"
+=======
+		var aksi := "Mulai pengejaran" if not pos_aktif else "Panjat / nyalakan layar"
+		return aksi if DisplayServer.is_touchscreen_available() else "E   " + aksi
 	if tahap == 9 and area_npc() == 1:
 		var aksi := "Masuk Observatorium"
 		if di_observatorium():
@@ -279,6 +288,8 @@ func muat():
 		pos_tuntas = clampi(cfg.get_value("misi", "pos_tuntas", 0), 0, total_pos()) if pos_aktif else 0
 	perbarui()
 	if tahap == 0 and ambil.is_empty() and not teluk_bersih and tangkapan_teluk == 0:
+=======
+	if perlu_intro_peta() and tahap == 0 and ambil.is_empty() and not teluk_bersih and tangkapan_teluk == 0:
 		var intro = preload("res://scripts/nature/intro_pulau.gd").new()
 		intro.name = "IntroPulau"
 		add_child.call_deferred(intro)
@@ -601,6 +612,8 @@ func arahkan():
 		elif is_instance_valid(aksi_drone):
 			sasaran = aksi_drone.target()
 			teks = "Klik kiri  Bidik drone dengan sinar fakta."
+=======
+			teks = "Ketuk drone untuk membidik." if DisplayServer.is_touchscreen_available() else "Klik kiri  Bidik drone dengan sinar fakta."
 	penanda.visible = pos_aktif or tahap in [9, 12]
 	var tinggi_penanda := 2.35 if tahap == 9 else 3.6
 	penanda.position=sasaran+Vector3.UP*(tinggi_penanda+.24*sin(t*3))
@@ -663,6 +676,8 @@ func _physics_process(delta):
 	if dipulihkan and not terkunci:arahkan()
 	super._physics_process(delta)
 	if not dipulihkan:return
+	if is_instance_valid(kotak_objektif):
+		catatan.position.y = maxf(430.0, kotak_objektif.position.y + kotak_objektif.size.y + 10.0) if kotak_objektif.visible else 340.0
 	var di_dalam := di_observatorium()
 	if di_dalam != not dunia.observatorium.atap.visible:
 		dunia.observatorium.atap.visible = not di_dalam
@@ -680,7 +695,6 @@ func _physics_process(delta):
 	info.text="%s   XP %d   Koin %d   Bintang %d"%[JENJANG[jenjang],xp,koin,bintang]
 
 	var p=pemain.position
-	badan.di_air=(p.z>16 and p.z<22 and p.x< -3 and absf(p.x+36)>3) or (p.x< -209.5 and p.x> -266.5 and absf(p.z+10)<7 and (absf(p.x+227)>1.8 or p.z< -5))
 	var q=Vector2(p.x,p.z)
 	var pulau=dunia.jelajah
 	var tepi=pulau.pesisir(q)
@@ -701,7 +715,7 @@ func _physics_process(delta):
 				petunjuk_lokasi=lokasi_baru[3]
 				catatan.text+="\n"+lokasi_baru[2]
 				break
-	petunjuk.text="" if terkunci or area_npc() else "M untuk peta   •   Ikuti panah ke tujuan"
+	petunjuk.text="" if terkunci or area_npc() else "Shift sprint   •   M untuk peta   •   Ikuti panah ke tujuan"
 	if petunjuk_lokasi!="" and area_npc()==0:petunjuk.text=petunjuk_lokasi
 func buka_misi():
 	if terkunci or not area_npc():return
@@ -846,16 +860,23 @@ func buka_misi():
 func sorot_singkat(dari: Vector3, ke: Vector3, fokus: Vector3):
 	terkunci = true
 	var lama := get_viewport().get_camera_3d()
+	var sinematik = preload("res://scripts/inti/sinematik.gd")
+	var bingkai: CanvasLayer = sinematik.buka(self)
 	var cam := Camera3D.new()
 	add_child(cam)
+	cam.fov = 54.0
 	cam.look_at_from_position(dari,fokus)
 	cam.make_current()
 	ui.hide()
 	grafik.hide()
-	var gerak := create_tween().set_trans(Tween.TRANS_SINE)
+	var gerak := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	gerak.tween_method(func(fraksi: float): cam.look_at_from_position(dari.lerp(ke,fraksi),fokus),0.0,1.0,2.3)
+	var lewati: Button = sinematik.tombol_lewati(bingkai)
+	lewati.pressed.connect(func():
+		if gerak.is_running(): gerak.set_speed_scale(30.0))
 	await gerak.finished
-	lama.make_current()
+	await sinematik.tutup(bingkai)
+	if is_instance_valid(lama): lama.make_current()
 	cam.queue_free()
 	ui.show()
 	grafik.show()
@@ -888,23 +909,36 @@ func pungut_tepi():
 
 func sorot():
 	var lama=get_viewport().get_camera_3d()
+	var sinematik = preload("res://scripts/inti/sinematik.gd")
+	var bingkai: CanvasLayer = sinematik.buka(self)
 	var cam=Camera3D.new()
 	add_child(cam)
+	cam.fov = 54.0
 	ui.hide()
 	grafik.hide()
 	cam.look_at_from_position(Vector3(278,14,21),Vector3(280,0,0))
 	cam.make_current()
 	var kapal = dunia.kapal_sandar()
 	kapal.position.x = 306.0
-	var merapat := create_tween().set_trans(Tween.TRANS_SINE)
+	var merapat := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	merapat.tween_property(kapal, "position:x", 271.0, 3.0)
+	merapat.tween_method(func(f: float): cam.look_at_from_position(Vector3(278,14,21).lerp(Vector3(275,11,17), f), Vector3(280,0,0)), 0.0, 1.0, 3.0)
+	var dilewati := [false]
+	var lewati: Button = sinematik.tombol_lewati(bingkai)
+	lewati.pressed.connect(func():
+		dilewati[0] = true
+		if merapat.is_running(): merapat.set_speed_scale(30.0))
 	await merapat.finished
-	cam.look_at_from_position(Vector3(35,16,44), Vector3(26,1,20))
+	if dilewati[0]:
+		cam.look_at_from_position(Vector3(35,16,44), Vector3(26,1,20))
+	else:
+		await sinematik.transisi(bingkai, func(): cam.look_at_from_position(Vector3(35,16,44), Vector3(26,1,20)))
 	for l in dunia.lamp:
 		l.material_override.emission_enabled=true
-		await get_tree().create_timer(.4).timeout
-	await get_tree().create_timer(.8).timeout
-	lama.make_current()
+		if not dilewati[0]: await get_tree().create_timer(.4).timeout
+	if not dilewati[0]: await get_tree().create_timer(.8).timeout
+	await sinematik.tutup(bingkai)
+	if is_instance_valid(lama): lama.make_current()
 	cam.queue_free()
 	ui.show()
 	grafik.show()

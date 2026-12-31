@@ -9,6 +9,7 @@ var teks := Label.new()
 var rombongan := Node3D.new()
 var pemain_pesta := []
 var animasi: Tween
+var gerak_kamera: Tween
 var sudah := false
 var waktu := 0.0
 var ui_awal := true
@@ -36,15 +37,9 @@ func _ready():
 			orang.position = posisi[i]
 			orang.rotation.y = atan2(-20.0-orang.position.x, 14.0-orang.position.z)+PI
 			pemain_pesta.append(orang)
-	for atas in [true,false]:
-		var pita := ColorRect.new()
-		pita.color = Color(0.02,0.07,0.08,0.9)
-		pita.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(pita)
-		pita.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE if atas else Control.PRESET_BOTTOM_WIDE)
-		if atas:pita.offset_bottom = 55
-		else:pita.offset_top = -100
+	preload("res://scripts/inti/sinematik.gd").pasang_pita(self, 55.0, 100.0)
 	add_child(teks)
+	teks.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	teks.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	teks.offset_top = -88
 	teks.offset_bottom = -12
@@ -62,8 +57,9 @@ func _ready():
 
 func sorot(dari: Vector3, ke: Vector3, fokus: Vector3, durasi: float):
 	kamera.look_at_from_position(dari,fokus)
-	var gerak := create_tween()
-	gerak.tween_method(func(t: float):
+	if gerak_kamera and gerak_kamera.is_running(): gerak_kamera.kill()
+	gerak_kamera = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	gerak_kamera.tween_method(func(t: float):
 		if is_instance_valid(kamera):
 			kamera.look_at_from_position(dari.lerp(ke,t),fokus),0.0,1.0,durasi)
 
@@ -103,6 +99,7 @@ func akhiri():
 	if sudah:return
 	sudah = true
 	if animasi and animasi.is_running():animasi.kill()
+	if gerak_kamera and gerak_kamera.is_running():gerak_kamera.kill()
 	if is_instance_valid(kamera_asal):kamera_asal.make_current()
 	kamera.queue_free()
 	rombongan.queue_free()

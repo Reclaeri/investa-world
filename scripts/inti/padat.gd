@@ -22,6 +22,18 @@ func _ready():
 
 func layak(m: MeshInstance3D) -> bool:
 	if m.mesh == null or not m.is_visible_in_tree(): return false
+
+	# Mesh hasil penggabungan dapat berisi ratusan ribu titik. Tabrakan asli
+	# objek padatnya sudah dipertahankan optimasi.gd; jangan buat ulang satu
+	# bentuk raksasa yang melampaui batas fisika dan menghambat pemuatan.
+	if m.mesh is ArrayMesh:
+		var total_titik := 0
+		for permukaan in m.mesh.get_surface_count():
+			if m.mesh.surface_get_primitive_type(permukaan) != Mesh.PRIMITIVE_TRIANGLES: return false
+			# Bentuk segitiga memperluas indeks menjadi titik-titik terpisah.
+			total_titik += maxi(m.mesh.surface_get_array_len(permukaan), m.mesh.surface_get_array_index_len(permukaan))
+			if total_titik > 100000: return false
+
 	for c in m.get_children():
 		if c is CollisionObject3D: return false
 	var n: Node = m
@@ -32,8 +44,8 @@ func layak(m: MeshInstance3D) -> bool:
 	if bahan is BaseMaterial3D and bahan.transparency != 0: return false
 	var kotak: AABB = m.global_transform * m.mesh.get_aabb()
 	var s := kotak.size
-	if s.y < 0.6 or maxf(s.x, s.z) < 0.35: return false          # lantai, garis, rumput, hiasan kecil
-	if s.x > 60.0 and s.z > 60.0: return false                   # tanah dan laut
+	if s.y < 0.6 or maxf(s.x, s.z) < 0.35: return false
+	if s.x > 60.0 and s.z > 60.0: return false
 	return not kotak.grow(0.3).has_point(w.pemain.global_position + Vector3.UP * 0.8) or m.mesh is ArrayMesh
 
 func beri(m: MeshInstance3D):

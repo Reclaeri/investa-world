@@ -141,8 +141,9 @@ func bangun():
 	super.bangun()
 	if w.is_inside_tree():
 		Optimasi.gabung(w, awal)
-		var intro = load("res://scripts/knowledge/intro.gd").new()
-		w.add_child.call_deferred(intro)
+		if w.intro_boleh_dijadwalkan():
+			var intro = load("res://scripts/knowledge/intro.gd").new()
+			w.add_child.call_deferred(intro)
 
 func gedung_toko(p: Vector3, sudut: float, jenis: int):
 	var awal := w.get_child_count()

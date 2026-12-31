@@ -34,3 +34,8 @@ func _unhandled_input(e):
 	if jalan and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		selesai()
+
+func _exit_tree() -> void:
+	super._exit_tree()
+	if is_instance_valid(nomor) and nomor.get_parent() == null:
+		nomor.free()

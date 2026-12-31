@@ -2,12 +2,14 @@ extends Control
 # Menu utama: Mulai -> pilih tingkat kesulitan -> lobby berisi portal.
 
 const Dunia = preload("res://scripts/inti/main.gd")
+const Grafik = preload("res://scripts/inti/grafik.gd")
 const TINGKAT = [
 	["Mudah (TK)", "3fae62"],
 	["Sedang (SD kelas 1-3)", "f2a33c"],
 	["Sulit (SD kelas 4-6)", "e8556a"]]
 
-const UKURAN = Vector2(1927, 1203)   # ukuran gambar latar; semua posisi memakai ukuran ini
+const UKURAN = Vector2(1671, 941)   # posisi mengikuti gambar menu baru
+const LATAR_MENU = "res://aset/ui/menu_heroic.png"
 
 var isi: VBoxContainer
 var kartu: PanelContainer
@@ -16,6 +18,12 @@ var popup: ColorRect
 var tujuan := "res://scenes/main.tscn"
 
 func _ready():
+	preload("res://scripts/inti/pengaturan_data.gd").muat()
+	Dunia.jarak_kamera = clampf(float(preload("res://scripts/inti/pengaturan_data.gd").baca("kontrol", "jarak_awal", 12.0)), 5.0, 22.0)
+	var penuh = preload("res://scripts/inti/pengaturan_data.gd").baca("layar", "penuh", null)
+	if penuh is bool and DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if penuh else DisplayServer.WINDOW_MODE_WINDOWED)
+	Grafik.terapkan_fps(Grafik.baca().fps)
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var tepi = ColorRect.new()
@@ -26,29 +34,26 @@ func _ready():
 	kanvas.size = UKURAN
 	add_child(kanvas)
 	var latar = TextureRect.new()
-	latar.texture = load("res://aset/ui/latar.png")   # resolusi 2x supaya tajam
+	latar.texture = load(LATAR_MENU)
 	latar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	latar.size = UKURAN
 	latar.mouse_filter = MOUSE_FILTER_IGNORE
 	kanvas.add_child(latar)
-	dadah()
-
 	hiasan()
 
-	area(Rect2(90, 455, 458, 137), mulai_dari.bind("res://scenes/main.tscn"))
-	area(Rect2(100, 608, 438, 116), cara_bermain)
-	area(Rect2(100, 740, 434, 106), buka.bind(pengaturan))
-	area(Rect2(100, 857, 437, 108), get_tree().quit)
-	area(Rect2(1822, 40, 76, 76), buka.bind(pengaturan))
-	area(Rect2(1600, 950, 305, 60), mulai_dari.bind("res://scenes/knowledge.tscn"))
-	for x in [55, 230, 410, 582]:
-		area(Rect2(x, 1015, 130, 135), buka.bind(segera_hadir))
-	area(Rect2(1515, 365, 390, 205), buka.bind(segera_hadir))
+	area(Rect2(181, 331, 420, 111), mulai_dari.bind("res://scenes/main.tscn"))
+	area(Rect2(187, 454, 408, 99), cara_bermain)
+	area(Rect2(187, 562, 411, 97), pengaturan)
+	area(Rect2(187, 669, 416, 97), get_tree().quit)
+	area(Rect2(1578, 29, 75, 75), pengaturan)
+	area(Rect2(1483, 743, 170, 54), mulai_dari.bind("res://scenes/knowledge.tscn"))
+	for x in [41, 192]:
+		area(Rect2(x, 795, 125, 112), buka.bind(segera_hadir))
 
 	# angka asli menimpa angka contoh di gambar
-	angka(Rect2(1516, 58, 90, 42), str(Dunia.koin))
-	angka(Rect2(1710, 58, 76, 42), str(Dunia.bintang))
-	angka(Rect2(1134, 90, 252, 40), "Lv. %d    %d / 500" % [Dunia.xp / 500 + 1, Dunia.xp % 500])
+	angka(Rect2(1321, 46, 69, 34), str(Dunia.koin))
+	angka(Rect2(1482, 46, 68, 34), str(Dunia.bintang))
+	angka(Rect2(991, 72, 209, 32), "Lv. %d    %d / 500" % [Dunia.xp / 500 + 1, Dunia.xp % 500])
 
 	popup = ColorRect.new()
 	popup.color = Color(0.05, 0.1, 0.2, 0.7)
@@ -89,8 +94,8 @@ func area(r: Rect2, aksi: Callable):
 		b.add_theme_stylebox_override(st[0], kotak)
 	b.pressed.connect(aksi)
 	var potong = AtlasTexture.new()
-	potong.atlas = load("res://aset/ui/latar.png")
-	potong.region = Rect2(r.position * 2, r.size * 2)
+	potong.atlas = load(LATAR_MENU)
+	potong.region = r
 	var g = TextureRect.new()
 	g.texture = potong
 	g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -108,7 +113,7 @@ func area(r: Rect2, aksi: Callable):
 	b.button_down.connect(skala.bind(g, 0.96))
 	b.button_up.connect(skala.bind(g, 1.0))
 	kanvas.add_child(b)
-	if r.position.y == 455:   # tombol Mulai berdenyut pelan
+	if r.position.y == 331:   # tombol Mulai berdenyut pelan
 		b.pivot_offset = r.size / 2
 		var tw = create_tween().set_loops().set_trans(Tween.TRANS_SINE)
 		for k in [1.03, 1.0]:
@@ -154,11 +159,9 @@ func ayun(n: Control, jarak: float, lama: float):
 	tw.tween_property(n, "position:y", y, lama)
 
 func hiasan():
-	ayun(gambar(load("res://aset/ui/balon.png"), Rect2(695, 28, 118, 167)), 18, 2.6)
-	ayun(gambar(load("res://aset/ui/logo.png"), Rect2(10, 40, 670, 244)), 10, 1.8)
 	# kilau di air mancur dan bintang melayang di langit
-	kilau(kanvas, Vector2(1108, 590), Vector2(70, 60), 18)
-	kilau(kanvas, Vector2(960, 200), Vector2(900, 180), 22)
+	kilau(kanvas, Vector2(950, 500), Vector2(70, 60), 18)
+	kilau(kanvas, Vector2(900, 140), Vector2(700, 110), 22)
 
 func kilau(induk: Node, pos: Vector2, luas: Vector2, jumlah: int):
 	var p = CPUParticles2D.new()
@@ -191,7 +194,7 @@ func angka(r: Rect2, teks: String):
 	l.text = teks
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", 28)
+	l.add_theme_font_size_override("font_size", 24)
 	var kotak = StyleBoxFlat.new()
 	kotak.bg_color = Color("3d609f")
 	kotak.set_corner_radius_all(20)
@@ -311,42 +314,10 @@ func reset_progres():
 	tombol("Tutup", Color("3fae62"), tutup)
 
 func pengaturan():
-	halaman("Pengaturan", 60)
-	tombol("Reset progres", Color("c34c45"), konfirmasi_reset)
-	var geser = HSlider.new()
-	geser.max_value = 1.0
-	geser.step = 0.05
-	geser.value = 0.0 if AudioServer.is_bus_mute(0) else db_to_linear(AudioServer.get_bus_volume_db(0))
-	geser.custom_minimum_size.y = 56
-	var rel = gaya(Color("d5c8aa"), 12, Color.TRANSPARENT, 0, 10)
-	geser.add_theme_stylebox_override("slider", rel)
-	for n in ["grabber_area", "grabber_area_highlight"]:
-		geser.add_theme_stylebox_override(n, gaya(Color("2f8cff"), 12, Color.TRANSPARENT, 0, 10))
-	var bulat = GradientTexture2D.new()
-	bulat.width = 52
-	bulat.height = 52
-	bulat.fill = GradientTexture2D.FILL_RADIAL
-	bulat.fill_from = Vector2(0.5, 0.5)
-	bulat.fill_to = Vector2(1, 0.5)
-	bulat.gradient = Gradient.new()
-	bulat.gradient.offsets = PackedFloat32Array([0.0, 0.65, 0.75, 0.95, 1.0])
-	bulat.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color("1c6fd6"), Color("1c6fd6"), Color(0, 0, 0, 0)])
-	for n in ["grabber", "grabber_highlight"]:
-		geser.add_theme_icon_override(n, bulat)
-	geser.value_changed.connect(atur_volume)
-	baris("Suara", Color("9a6ae0"), geser)
-	var penuh = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
-	var pilih = Button.new()
-	pilih.text = "Nyala" if penuh else "Mati"
-	pilih.add_theme_font_size_override("font_size", 32)
-	for n in ["normal", "hover", "pressed"]:
-		pilih.add_theme_stylebox_override(n, gaya(Color("3fae62") if penuh else Color("8b97a8"), 30))
-	pilih.pressed.connect(func():
-		ganti_layar()
-		await get_tree().process_frame
-		pengaturan())
-	baris("Layar Penuh", Color("2f8cff"), pilih)
-	tombol("Selesai", Color("3fae62"), tutup)
+	popup.hide()
+	var panel_baru = preload("res://scripts/inti/pengaturan_ui.gd").new()
+	panel_baru.menu = self
+	add_child(panel_baru)
 
 func atur_volume(v: float):
 	AudioServer.set_bus_mute(0, v <= 0.0)
@@ -358,10 +329,11 @@ func segera_hadir():
 
 const LAYAR = Vector2(1071, 614)   # ukuran potongan gambar desain
 var layar: Control
+var ukuran_layar_gambar := LAYAR
 
 func pilih_tingkat():
-	buka_layar(load("res://aset/ui/tingkat.png"))
-	var kotak = [Rect2(133, 133, 264, 364), Rect2(420, 137, 248, 356), Rect2(689, 137, 254, 358)]
+	buka_layar(load("res://aset/ui/tingkat_baru.png"), Vector2(1672, 941))
+	var kotak = [Rect2(186, 229, 429, 550), Rect2(635, 229, 410, 550), Rect2(1063, 229, 426, 550)]
 	for i in kotak.size():
 		var g = tombol_gambar(kotak[i], pilih.bind(i, kotak[i].get_center()))
 		g.material.set_shader_parameter("jeda", i * 0.12)
@@ -370,9 +342,9 @@ func pilih_tingkat():
 		tw.tween_property(g, "scale", Vector2(1.025, 1.025), 0.6)
 		tw.tween_property(g, "scale", Vector2.ONE, 0.6)
 		tw.tween_interval(0.9 - i * 0.35 + 0.01)
-	tombol_gambar(Rect2(418, 518, 246, 70), tutup_layar)
-	kilau(layar, Vector2(535, 70), Vector2(330, 55), 24)
-	kilau(layar, Vector2(535, 300), Vector2(520, 260), 26)
+	tombol_gambar(Rect2(616, 792, 442, 117), tutup_layar)
+	kilau(layar, Vector2(835, 82), Vector2(430, 55), 24)
+	kilau(layar, Vector2(835, 480), Vector2(650, 250), 26)
 
 var sedang_pilih := false
 
@@ -380,6 +352,7 @@ func pilih(i: int, pusat: Vector2):
 	if sedang_pilih:
 		return
 	sedang_pilih = true
+	var layar_awal = layar
 	for warna in ["ff5d73", "ffc83d", "4dc3ff", "8be05a"]:
 		var p = CPUParticles2D.new()
 		p.position = pusat
@@ -397,6 +370,8 @@ func pilih(i: int, pusat: Vector2):
 		p.color = Color(warna)
 		layar.add_child(p)
 	await get_tree().create_timer(0.8).timeout
+	if not is_instance_valid(layar_awal) or layar_awal != layar or layar_awal.is_queued_for_deletion():
+		return
 	mulai(i)
 
 func cara_bermain():
@@ -430,15 +405,16 @@ func petunjuk_gambar(r: Rect2, teks: String, warna: Color, ukuran: int, huruf: C
 	label.add_theme_color_override("font_color", huruf)
 	layar.add_child(label)
 
-func buka_layar(tex: Texture2D):
+func buka_layar(tex: Texture2D, ukuran := LAYAR):
 	tutup_layar()
+	ukuran_layar_gambar = ukuran
 	layar = Control.new()
-	layar.size = LAYAR
+	layar.size = ukuran_layar_gambar
 	add_child(layar)
 	var g = TextureRect.new()
 	g.texture = tex
 	g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	g.size = LAYAR
+	g.size = ukuran_layar_gambar
 	layar.add_child(g)
 	atur_layar()
 	layar.modulate.a = 0
@@ -447,20 +423,23 @@ func buka_layar(tex: Texture2D):
 func tutup_layar():
 	if is_instance_valid(layar):
 		layar.queue_free()
+	layar = null
+	sedang_pilih = false
 
 # memenuhi seluruh layar tanpa gepeng
 func atur_layar():
 	if not is_instance_valid(layar):
 		return
-	var k = maxf(size.x / LAYAR.x, size.y / LAYAR.y)
+	var k = minf(size.x / ukuran_layar_gambar.x, size.y / ukuran_layar_gambar.y)
 	layar.scale = Vector2(k, k)
-	layar.position = (size - LAYAR * k) / 2
+	layar.position = (size - ukuran_layar_gambar * k) / 2
 
 func tombol_gambar(r: Rect2, aksi: Callable) -> TextureRect:
 	var tex: Texture2D = layar.get_child(0).texture
 	var potong = AtlasTexture.new()
 	potong.atlas = tex
-	potong.region = Rect2(r.position * 2, r.size * 2)
+	var skala_gambar = Vector2(tex.get_size()) / ukuran_layar_gambar
+	potong.region = Rect2(r.position * skala_gambar, r.size * skala_gambar)
 	var g = TextureRect.new()
 	g.texture = potong
 	g.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -495,32 +474,11 @@ func mulai(i: int):
 	Dunia.sudah_pilih = true
 	var tujuan_akhir = "res://scenes/main.tscn"
 	var melanjutkan = Dunia.area_terkunci > 0
-	Dunia.prolog_baru = not melanjutkan
-	# Lepas atlas menu sebelum Godot memuat model 3D.
-	var penutup = ColorRect.new()
-	penutup.color = Color("183453")
-	penutup.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(penutup)
-	var status = Label.new()
-	status.text = "Menyiapkan dunia..."
-	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	status.add_theme_font_size_override("font_size",28)
-	penutup.add_child(status)
-	status.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for gambar_menu in find_children("*","TextureRect",true,false):
-		gambar_menu.texture = null
-	await get_tree().process_frame
-	await get_tree().process_frame
-	var hasil = get_tree().change_scene_to_file(tujuan_akhir)
+	Dunia.prolog_baru = not melanjutkan and not Dunia.sudah_intro(0)
+	var hasil = preload("res://scripts/inti/loading.gd").mulai(get_tree(), tujuan_akhir, "Lobby")
 	if hasil != OK:
-		status.text = "Gagal membuka area. " + error_string(hasil)
-		var ulang = Button.new()
-		ulang.text = "Kembali ke menu"
-		penutup.add_child(ulang)
-		ulang.set_anchors_and_offsets_preset(Control.PRESET_CENTER,Control.PRESET_MODE_MINSIZE)
-		ulang.position.y += 60
-		ulang.pressed.connect(get_tree().reload_current_scene)
+		halaman("Gagal membuka area. Coba lagi.", 42)
+		tombol("Kembali", Color("2f8cff"), tutup)
 
 func ganti_layar():
 	var penuh = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN

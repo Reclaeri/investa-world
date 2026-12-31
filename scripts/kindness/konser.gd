@@ -30,6 +30,7 @@ func mulai(w):
 	toleransi = [0.39,0.30,0.24][w.jenjang]
 	target = [6,8,12][w.jenjang]
 	klik = AudioStreamPlayer.new()
+	klik.bus = "Efek"
 	klik.volume_db = -13
 	add_child(klik)
 	var data = PackedByteArray()

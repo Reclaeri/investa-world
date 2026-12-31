@@ -15,6 +15,7 @@ func _putar(isi: PackedByteArray, db: float):
 	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	w.loop_end = isi.size() / 2
 	var p := AudioStreamPlayer.new()
+	p.bus = "Musik"
 	p.stream = w
 	p.volume_db = db
 	add_child(p)
