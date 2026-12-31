@@ -31,7 +31,13 @@ var hasil_jaring: Array=[]
 var keranjang: Node3D
 var posisi_keranjang := Vector3(5.5, 0.12, 2.8)
 var armada: Array[Node3D] = []
+# Kapal yang barnya sudah penuh: detik sejak mulai putar balik (-1 = belum).
+var pulang: Array[float] = []
+var buih: Array[MeshInstance3D] = []
+const LAMA_PULANG := 3.2
+const JARAK_SANDAR := 29.0
 var sorot_laut: MeshInstance3D
+var kendali_energi: Node3D
 const TITIK_SOROT := Vector3(0, -1.36, 230)
 
 func mulai(desa):
@@ -60,6 +66,7 @@ func laut():
 	sebelumnya = get_viewport().get_camera_3d()
 	add_child(air)
 	add_child(kamera)
+	kendali_energi = w.dunia.pastikan_peralatan_energi()
 	kamera.fov = 54.0
 	kamera.look_at_from_position(Vector3(0, 55, 213), Vector3(0, -1, 279))
 	kamera.make_current()
@@ -71,6 +78,8 @@ func laut():
 		perahu.position = TITIK_SOROT + Vector3(sin(sudut) * 57.0, 0.1, cos(sudut) * 57.0)
 		perahu.rotation.y = PI + sudut
 		armada.append(perahu)
+		pulang.append(-1.0)
+		buih.append(buat_buih(perahu))
 	sorot_laut = MeshInstance3D.new()
 	air.add_child(sorot_laut)
 	sorot_laut.position = TITIK_SOROT + Vector3.UP * 0.24
@@ -86,6 +95,48 @@ func laut():
 	cahaya.albedo_color = Color(1.0,0.87,0.55,0.28)
 	sorot_laut.material_override = cahaya
 	sorot_laut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+# Jejak buih di buritan, hanya tampak saat kapal berlayar pulang.
+func buat_buih(perahu: Node3D) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for sisi in [-1.0, 1.0]:
+		for p in [Vector3(sisi * 0.5, 0, 4.4), Vector3(sisi * 3.2, 0, 12.0), Vector3(sisi * 1.4, 0, 12.0)]:
+			st.add_vertex(p)
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	var bahan := StandardMaterial3D.new()
+	bahan.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bahan.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bahan.cull_mode = BaseMaterial3D.CULL_DISABLED
+	bahan.albedo_color = Color(1, 1, 1, 0.55)
+	m.material_override = bahan
+	m.position.y = -0.1
+	perahu.add_child(m)
+	m.hide()
+	return m
+
+# Kapal maju sedikit, berbelok lebar (putar balik), lalu berlayar ke arah lampu.
+func gerak_pulang(i: int, dt: float):
+	pulang[i] += dt
+	var t := smoothstep(0.0, 1.0, clampf(pulang[i] / LAMA_PULANG, 0.0, 1.0))
+	var sudut: float = kapal[i]
+	var keluar := Vector3(sin(sudut), 0, cos(sudut))
+	# Belok ke arah tengah teluk supaya tetap terlihat di layar.
+	var samping := Vector3(cos(sudut), 0, -sin(sudut)) * (-1.0 if sudut > 0.0 else 1.0)
+	var p0 := keluar * 57.0
+	var p1 := keluar * 68.0
+	var p2 := keluar * 64.0 + samping * 13.0
+	var p3 := keluar * JARAK_SANDAR
+	var posisi_baru := p0.bezier_interpolate(p1, p2, p3, t)
+	var arah_maju := p0.bezier_derivative(p1, p2, p3, t)
+	var perahu := armada[i]
+	perahu.position = TITIK_SOROT + posisi_baru
+	perahu.position.y += 0.1 * sin(waktu * 2.1 + i)
+	var hadap := atan2(-arah_maju.x, -arah_maju.z)
+	perahu.rotation.y = lerp_angle(hadap, sudut, smoothstep(0.85, 1.0, t))
+	perahu.rotation.z = sin(t * PI) * 0.12 * (1.0 if sudut > 0.0 else -1.0)
+	buih[i].visible = t > 0.02 and t < 0.97
 
 func kolam():
 	add_child(air)
@@ -153,19 +204,27 @@ func _process(dt):
 	elif k==21:
 		arah=clampf(arah+Input.get_axis("ui_left","ui_right")*dt*1.5,-1.35,1.35)
 		sorot_laut.rotation.y = arah
+		if is_instance_valid(kendali_energi): kendali_energi.arahkan(arah)
 		for i in armada.size():
 			var sudut: float = kapal[i] + sin(waktu * 0.55 + i) * 0.025
+			if pulang[i] >= 0.0:
+				gerak_pulang(i, dt)
+				continue
 			armada[i].position.x = sin(sudut) * 57.0
 			armada[i].position.y = TITIK_SOROT.y + 0.12 * sin(waktu * 2.1 + i)
-			armada[i].visible = i >= skor
+		if skor >= sasaran:
+			# Tunggu kapal terakhir sampai sebelum misi ditutup.
+			if pulang[sasaran - 1] >= LAMA_PULANG + 0.5: tutup(true)
+			return
 		var sasaran_sudut: float = kapal[skor] + sin(waktu * 0.55 + skor) * 0.025
 		var tepat=absf(arah-sasaran_sudut)<.12-.02*w.jenjang
 		fokus=clampf(fokus+dt*(1.4 if tepat else -2.),0,1)
 		if fokus>=1.:
+			pulang[skor]=0.0
 			skor+=1
 			w.bunyi([870,640])
 			fokus=0
-			if skor==sasaran:tutup(true)
+			pesan="Kapal menjawab! Ia putar balik menuju lampu."
 
 func tuang_jaring():
 	var tangkapan: Node3D = hasil_jaring.pop_back()
@@ -238,7 +297,7 @@ func _draw():
 	var progres=float(skor)/maxi(sasaran,1)
 	kotak(Rect2(278,570,444,4),Color("6e9ba0"),2)
 	if progres>0:kotak(Rect2(278,570,444*progres,4),EMAS,2)
-	teks(Vector2(500,555),["Botol","Potongan tepat","Kapal terhubung"][[1,8,21].find(k)]+"   %d / %d"%[skor,sasaran],20,EMAS)
+	teks(Vector2(500,555),["Botol","Potongan tepat","Kapal dipandu"][[1,8,21].find(k)]+"   %d / %d"%[skor,sasaran],20,EMAS)
 
 func _input(e):
 	if not aktif:return
@@ -280,6 +339,8 @@ func _input(e):
 
 func tutup(ok):
 	if not aktif:return
+	# Keluar saat kapal terakhir masih berlayar tetap dihitung selesai.
+	if k==21 and skor>=sasaran:ok=true
 	aktif=false
 	if ok:
 		w.bunyi([659,880])

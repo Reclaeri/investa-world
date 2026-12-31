@@ -16,6 +16,7 @@ const AREA = [
 	["Kindness Village", Vector3(-45, 0, 6), Color("f2a33c")],
 	["Money Town", Vector3(45, 0, 6), Color("3fae62")],
 	["Innovation & Nature Island", Vector3(0, 0, 48), Color("9a6ae0")]]
+const WARNA_PORTAL = {1:Color("38a9ff"),2:Color("61d083"),3:Color("ffbb45"),4:Color("bc74ff")}
 # SOAL[area][jenjang] = [pertanyaan, jawaban benar, salah, salah]
 const SOAL = {
 1: [
@@ -52,6 +53,9 @@ var tombol_sprint: Button
 var stamina := 100.0
 var sprint_aktif := false
 var sprint_sentuh := false
+var antrean_lompat := 0.0
+var toleransi_lompat := 0.0
+var spasi_sebelumnya := false
 var stamina_habis := false
 var jeda_pulih_stamina := 0.0
 var waktu_bar_stamina := 0.0
@@ -207,7 +211,9 @@ func _ready():
 	desa_ringan = lokasi == 2 and ((ram > 0 and ram <= 8589934592) or (sisa_ram >= 0 and sisa_ram < 2147483648))
 	lobi_ringan = lokasi == 0 and sisa_ram >= 0 and sisa_ram < 1536 * 1024 * 1024
 	# Knowledge Island memakai interpolasi fisika; area lain tidak.
-	get_tree().physics_interpolation = lokasi == 1
+	get_tree().physics_interpolation = true
+	# Di luar lokasi 1 hanya pemain dan kamera yang diinterpolasi; benda lain digerakkan di _process.
+	if lokasi != 1: atur_interpolasi.call_deferred()
 	# kembalikan setelan yang bisa diubah tombol "Grafik" di Knowledge Island
 	get_viewport().scaling_3d_scale = 0.75 if lobi_ringan or desa_ringan else 1.0
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if lokasi == 0 or desa_ringan else ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d")
@@ -318,7 +324,7 @@ func gedung(p: Vector3, tinggi: float, warna: Color):
 func gerbang(p: Vector3, tujuan: int, teks: String, putar := 0.0):
 	if tujuan == 0 and lokasi > 0 and not boleh_keluar():
 		return
-	var warna: Color = AREA[tujuan][2]
+	var warna: Color = WARNA_PORTAL.get(tujuan,AREA[tujuan][2])
 	var g = Node3D.new()
 	g.position = p
 	g.rotation.y = putar
@@ -326,10 +332,11 @@ func gerbang(p: Vector3, tujuan: int, teks: String, putar := 0.0):
 	var tulisan_portal := teks
 	if lokasi == 0 and tujuan > 0 and area_terkunci > 0 and tujuan != area_terkunci:
 		tulisan_portal += "\n(Terkunci)"
-	var portal_terkunci := lokasi == 0 and tujuan > 0 and area_terkunci > 0 and tujuan != area_terkunci
+	var portal_terkunci := tujuan > 0 and (misi_area_selesai(tujuan) or (lokasi == 0 and area_terkunci > 0 and tujuan != area_terkunci))
 	var tampilan = preload("res://scripts/inti/portal_visual.gd").new()
 	g.add_child(tampilan)
-	tampilan.bangun(self,warna,tulisan_portal,tujuan,portal_terkunci)
+	var tamat := lokasi == 0 and tujuan > 0 and misi_area_selesai(tujuan)
+	tampilan.bangun(self,warna,tulisan_portal,tujuan,portal_terkunci,tamat)
 	portal[tujuan] = p
 
 func bangun_dunia():
@@ -458,6 +465,12 @@ func karakter(baju: Color) -> Node3D:
 			[Vector3(0.6,0.65,0.3), Color("2f5fb3"), Vector3(0,0.95,0.4)]]:
 		balok(d[2], d[0], d[1], false, n)
 	return n
+
+func atur_interpolasi():
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	for n in [pemain, pivot]:
+		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+		n.reset_physics_interpolation()
 
 func buat_pemain():
 	pemain = CharacterBody3D.new()
@@ -844,9 +857,17 @@ func buka_detail_quest(q: Dictionary):
 		buka_daftar_quest())
 	tombol(panel, "Tutup", tutup_panel)
 
+func tolak_portal_tamat(i: int) -> bool:
+	if i <= 0 or not misi_area_selesai(i): return false
+	portal_ditolak = i
+	buka_panel("%s sudah selesai. Reset progres lewat Pengaturan untuk bermain lagi." % AREA[i][0])
+	tombol(panel,"Mengerti",tutup_panel)
+	return true
+
 func konfirmasi_portal(i: int):
 	if terkunci:
 		return
+	if tolak_portal_tamat(i): return
 	if lokasi == 0 and i > 0 and area_terkunci > 0 and i != area_terkunci:
 		portal_ditolak = i
 		buka_panel("Portal ini masih terkunci. Selesaikan misi di %s dulu, ya!" % AREA[area_terkunci][0])
@@ -945,6 +966,7 @@ func perbarui_panah():
 func pindah(i: int):
 	if terkunci:
 		return
+	if tolak_portal_tamat(i): return
 	if lokasi == 0 and i > 0 and area_terkunci > 0 and i != area_terkunci:
 		return
 	var kunci_awal := area_terkunci if lokasi == 0 and i > 0 else -1
@@ -1134,6 +1156,27 @@ func tekan(a: Key, b: Key, s: String) -> float:
 func gerak_medan(arah: Vector3, _delta: float) -> Vector3:
 	return arah * laju
 
+# Buffer kecil membuat penekanan dekat saat mendarat tetap terbaca.
+func perbarui_lompatan(delta: float, boleh: bool):
+	var spasi := Input.is_physical_key_pressed(KEY_SPACE)
+	antrean_lompat = maxf(0,antrean_lompat-delta)
+	if spasi and not spasi_sebelumnya and boleh: antrean_lompat = .12
+	spasi_sebelumnya = spasi
+	if pemain.is_on_floor():
+		toleransi_lompat = .10
+		if pemain.velocity.y < 0: pemain.velocity.y = -.5
+	else:
+		toleransi_lompat = maxf(0,toleransi_lompat-delta)
+		pemain.velocity.y -= 25*delta
+	if not boleh:
+		antrean_lompat = 0
+		toleransi_lompat = 0
+	elif antrean_lompat > 0 and toleransi_lompat > 0:
+		pemain.velocity.y = 10
+		antrean_lompat = 0
+		toleransi_lompat = 0
+		badan.mulai_lompat()
+
 func _physics_process(delta):
 	if is_instance_valid(tanda_quest):
 		jeda_tanda_quest -= delta
@@ -1188,15 +1231,14 @@ func _physics_process(delta):
 	elif badan.di_air:
 		kecepatan = sasaran_gerak
 	else:
-		kecepatan = kecepatan.move_toward(sasaran_gerak, (45.0 if arah.length_squared() > 0.01 else 55.0) * delta)
+		var percepatan := (30.0 if arah.length_squared() > 0.01 else 38.0) if pemain.is_on_floor() else (14.0 if arah.length_squared() > 0.01 else 6.0)
+		kecepatan = kecepatan.move_toward(sasaran_gerak,percepatan*delta)
 	pemain.velocity.x = kecepatan.x
 	pemain.velocity.z = kecepatan.y
 	if naik_sepeda:
 		sepeda.gerak(delta, input_gerak)
 		arah = Vector3.ZERO
-	pemain.velocity.y -= 25 * delta
-	if not naik_sepeda and not terkunci and not badan.di_air and pemain.is_on_floor() and Input.is_physical_key_pressed(KEY_SPACE):
-		pemain.velocity.y = 10
+	perbarui_lompatan(delta,not naik_sepeda and not terkunci and not duduk and not badan.di_air)
 	if duduk:
 		pemain.velocity = Vector3.ZERO
 	else:
@@ -1236,7 +1278,7 @@ func _physics_process(delta):
 				konfirmasi_portal(i)
 				break
 	if arah and not duduk:
-		badan.rotation.y = lerp_angle(badan.rotation.y, atan2(-arah.x, -arah.z), minf(1.0, 12 * delta))
+		badan.rotation.y = lerp_angle(badan.rotation.y, atan2(-arah.x, -arah.z), 1.0 - exp(-10.0 * delta))
 
 func miringkan(d: float):
 	var lengan: SpringArm3D = pivot.get_child(0)

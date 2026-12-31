@@ -12,6 +12,7 @@ var gerak := ""
 var fraksi := 0.0
 var awal := Vector3.ZERO
 var akhir := Vector3.ZERO
+var arah_awal := 0.0
 var pesan := Label.new()
 var layar: MeshInstance3D
 var penunjuk: Label3D
@@ -38,7 +39,7 @@ func mulai(desa, nomor: int, sudah: bool, tujuan: bool):
 	penunjuk.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	penunjuk.font_size = 36
 	penunjuk.outline_size = 8
-	penunjuk.text = "↑" if DisplayServer.is_touchscreen_available() else "E  ↑"
+	penunjuk.text = "Naik" if DisplayServer.is_touchscreen_available() else "W  Naik"
 	penunjuk.visible = aktif
 	w.ui.add_child(pesan)
 	pesan.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -81,7 +82,7 @@ func interaksi():
 		nyalakan()
 		w.bunyi([659, 880, 1046])
 		mulai_gerak("turun", to_global(Vector3(0, 0, 1.7)))
-	elif not tuntas and w.pemain.global_position.distance_to(to_global(Vector3(0, 0, 1.2))) < 2.6:
+	elif DisplayServer.is_touchscreen_available() and not tuntas and w.pemain.global_position.distance_to(to_global(Vector3(0, 0, 1.2))) < 2.6:
 		mulai_gerak("naik", to_global(Vector3(0, TINGGI + .05, 1)))
 
 func mulai_gerak(jenis: String, tujuan: Vector3):
@@ -91,29 +92,47 @@ func mulai_gerak(jenis: String, tujuan: Vector3):
 	fraksi = 0
 	w.terkunci = true
 	w.pemain.velocity = Vector3.ZERO
-	w.badan.rotation.y = rotation.y
+	arah_awal = w.badan.rotation.y
 	w.badan.bungkuk = 0
+	w.badan.atur_panjat(true,TAU*7 if jenis == "turun" else 0.0)
 
 func _physics_process(delta: float):
 	pesan.visible = aktif and w.ui.visible and (not gerak.is_empty() or w.pemain.global_position.distance_to(target()) < 3.0)
 	if not aktif:
 		return
 	if gerak.is_empty():
-		var petunjuk := "Nyalakan layar." if di_atas() else "Mulai memanjat tiang."
-		pesan.text = (petunjuk if DisplayServer.is_touchscreen_available() else "E  " + petunjuk) + "   %d/%d" % [urutan + 1, w.total_pos()]
+		var layar_dekat := di_atas()
+		penunjuk.text = ("Layar" if layar_dekat else "Naik") if DisplayServer.is_touchscreen_available() else ("E  Layar" if layar_dekat else "W  Naik")
+		var tombol := "E  " if layar_dekat else "W  "
+		var petunjuk := "Nyalakan layar." if layar_dekat else "Tahan untuk memanjat tangga."
+		pesan.text = (petunjuk if DisplayServer.is_touchscreen_available() else tombol + petunjuk) + "   %d/%d" % [urutan + 1, w.total_pos()]
+		if not tuntas and not layar_dekat and not w.terkunci and Input.is_physical_key_pressed(KEY_W):
+			var kaki := to_local(w.pemain.global_position)
+			if absf(kaki.y) < .7 and Vector2(kaki.x, kaki.z - 1.2).length() < 1.35:
+				mulai_gerak("naik", to_global(Vector3(0, TINGGI + .05, 1)))
 		return
 	var naik := gerak == "naik"
-	if naik and not DisplayServer.is_touchscreen_available() and not Input.is_physical_key_pressed(KEY_E):
-		pesan.text = "Tahan E untuk melanjutkan panjatan."
+	if naik and not DisplayServer.is_touchscreen_available() and not Input.is_physical_key_pressed(KEY_W):
+		pesan.text = "Tahan W untuk melanjutkan panjatan."
 	else:
-		fraksi = minf(1, fraksi + delta / 2.5)
-		pesan.text = ("Memanjat tiang." if DisplayServer.is_touchscreen_available() else "E  Tahan untuk memanjat.") if naik else "Turun dari tiang."
+		fraksi = minf(1, fraksi + delta / (6.2 if naik else 5.2))
+		pesan.text = ("Memanjat tiang." if DisplayServer.is_touchscreen_available() else "W  Tahan untuk memanjat.") if naik else "Turun dari tiang."
 	w.pemain.velocity = Vector3.ZERO
-	w.pemain.global_position = awal.lerp(akhir, fraksi)
-	w.badan.rotation.z = sin(fraksi * TAU * 5) * .06
+	var perjalanan := clampf((fraksi-.10)/.80,0,1)
+	var bawah := to_global(Vector3(0,.1,1.0))
+	var atas := to_global(Vector3(0,TINGGI+.05,1.0))
+	var pijakan := bawah.lerp(atas,perjalanan if naik else 1.0-perjalanan)
+	if fraksi < .10:
+		pijakan = awal.lerp(bawah if naik else atas,smoothstep(0,.10,fraksi))
+	elif fraksi > .90:
+		pijakan = (atas if naik else bawah).lerp(akhir,smoothstep(.90,1,fraksi))
+	w.pemain.global_position = pijakan
+	w.badan.rotation.y = lerp_angle(arah_awal,rotation.y,smoothstep(0,.10,fraksi))
+	w.badan.atur_panjat(fraksi < .90,(perjalanan if naik else 1.0-perjalanan)*TAU*7)
 	if fraksi >= 1:
 		gerak = ""
 		w.badan.rotation.z = 0
+		w.badan.atur_panjat(false)
 		w.pemain.reset_physics_interpolation()
 		w.terkunci = false
 		if tuntas:
@@ -126,6 +145,7 @@ func _input(event: InputEvent):
 		w.pemain.velocity = Vector3.ZERO
 		w.pemain.reset_physics_interpolation()
 		w.badan.rotation.z = 0
+		w.badan.atur_panjat(false)
 		w.terkunci = false
 		gerak = ""
 		get_viewport().set_input_as_handled()
@@ -134,5 +154,7 @@ func _input(event: InputEvent):
 			selesai.emit(true)
 
 func _exit_tree():
+	if is_instance_valid(w) and is_instance_valid(w.badan) and not gerak.is_empty():
+		w.badan.atur_panjat(false)
 	if is_instance_valid(pesan):
 		pesan.queue_free()

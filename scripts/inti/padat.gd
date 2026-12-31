@@ -21,7 +21,7 @@ func _ready():
 	w.pemain.collision_mask |= LAPIS
 
 func layak(m: MeshInstance3D) -> bool:
-	if m.is_in_group("visual_portal"): return false
+	if m.is_in_group("visual_portal") or m.is_in_group("tanpa_tabrakan"): return false
 	if m.mesh == null or not m.is_visible_in_tree(): return false
 
 	# Mesh hasil penggabungan dapat berisi ratusan ribu titik. Tabrakan asli

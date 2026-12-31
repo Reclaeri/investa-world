@@ -2,6 +2,12 @@ extends Control
 
 signal selesai(ok: bool)
 const ASET = preload("res://scripts/nature/aset_misi.gd")
+const ENERGI = preload("res://scripts/nature/aset_energi.gd")
+var gulungan: Node3D
+var steker: Node3D
+var soket: Node3D
+var tiang_energi: Node3D
+var pos_energi: Node3D
 const ARAH = [Vector2i(0,-1),Vector2i(1,0),Vector2i(0,1),Vector2i(-1,0)]
 const JALUR = [
 	[Vector2i(0,0),Vector2i(1,0),Vector2i(2,0),Vector2i(3,0)],
@@ -55,6 +61,12 @@ func mulai(desa):
 	balok(dunia,Vector3(0,-0.22,0),Vector3(7.3,0.4,4.5),alas)
 	balok(dunia,titik(jalur[0])+Vector3.LEFT*.85,Vector3(.42,.5,.8),material_energi)
 	balok(dunia,titik(jalur.back())+Vector3.RIGHT*.85,Vector3(.42,.5,.8),material_idle)
+	tiang_energi = ENERGI.model(dunia,"Green_Energy_Pole",Vector3(-3.45,0,-1.25),1.1)
+	pos_energi = ENERGI.model(dunia,"Network_Connection_Post",Vector3(3.45,0,-1.25),.95)
+	gulungan = ENERGI.model(dunia,"Network_Cable_Reel",Vector3(-3.35,0,.8),.6)
+	soket = ENERGI.model(dunia,"Network_Matching_Socket",Vector3(3,.24,-1.1),.3)
+	steker = ENERGI.model(dunia,"Network_Hand_Plug",Vector3(-2.8,.25,.8),.3)
+	steker.rotation.y = PI
 	for i in jalur.size():
 		var node := Node3D.new()
 		dunia.add_child(node)
@@ -100,15 +112,28 @@ func balok(induk: Node3D, p: Vector3, u: Vector3, m: Material) -> MeshInstance3D
 	node.position = p
 	return node
 
+static func jumlah_tersambung(lintasan: Array, sudut: Array) -> int:
+	if sudut.size() != lintasan.size(): return 0
+	var jumlah := 0
+	for i in lintasan.size():
+		var lurus: bool = i > 0 and i < lintasan.size()-1 and lintasan[i-1] + lintasan[i+1] == lintasan[i] * 2
+		var tepat: bool = sudut[i] == 0 or (lurus and sudut[i] == 2)
+		if not tepat: break
+		jumlah += 1
+	return jumlah
+
 func perbarui() -> int:
-	var tersambung := 0
+	var tersambung := jumlah_tersambung(jalur,kondisi)
 	for i in jalur.size():
-		var lurus: bool = i > 0 and i < jalur.size()-1 and jalur[i-1] + jalur[i+1] == jalur[i] * 2
-		var tepat: bool = kondisi[i] == 0 or (lurus and kondisi[i] == 2)
-		if tersambung == i and tepat:
-			tersambung += 1
 		for k in [1,2]:
 			modul[i].get_child(k).material_override = material_energi if i < tersambung else material_idle
+	var fraksi := float(tersambung)/jalur.size()
+	ENERGI.putar(gulungan,"Cable_Reel_Rotating_Pivot",fraksi*TAU,"z")
+	ENERGI.indikator(tiang_energi,"Indicator_Green",tersambung>0)
+	ENERGI.indikator(pos_energi,"Indicator_Connected",tersambung==jalur.size())
+	steker.position = Vector3(-2.8,.25,.8).lerp(ENERGI.posisi_terpasang(steker,soket),fraksi)
+	var alat = w.dunia.pastikan_peralatan_energi()
+	if alat: alat.jaringan(fraksi)
 	status.text = "%d/%d modul tersambung. Ketuk modul untuk memutar." % [tersambung, jalur.size()]
 	return tersambung
 

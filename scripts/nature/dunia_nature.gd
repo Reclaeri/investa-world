@@ -34,6 +34,33 @@ var stan_festival := Node3D.new()
 var pesepeda: Array[Node3D] = []
 var jembatan_lengkung: Array[Node3D] = []
 var kursi_bangku_misi: Marker3D
+var ruang_menara: Node3D
+var peralatan_energi: Node3D
+
+func pastikan_peralatan_energi() -> Node3D:
+	if w.tahap < 19: return null
+	if not is_instance_valid(peralatan_energi):
+		peralatan_energi = preload("res://scripts/nature/aset_energi.gd").new()
+		add_child(peralatan_energi)
+		peralatan_energi.bangun(self)
+	return peralatan_energi
+
+func perbarui_peralatan_energi():
+	if w.tahap < 19:
+		if is_instance_valid(peralatan_energi): peralatan_energi.hide()
+		return
+	var alat := pastikan_peralatan_energi()
+	if alat: alat.sinkron(w.tahap)
+
+
+func pastikan_menara() -> Node3D:
+	if not is_instance_valid(ruang_menara):
+		ruang_menara = preload("res://scripts/nature/menara_roda_gigi_3d.gd").new()
+		add_child(ruang_menara)
+		ruang_menara.position = jelajah.posisi_menara
+		ruang_menara.rotation.y = PI
+		ruang_menara.bangun(self)
+	return ruang_menara
 
 func kapal_sandar() -> Node3D:
 	if not is_instance_valid(kapal_akhir):
@@ -764,6 +791,9 @@ func pasang_aset_misi():
 
 
 func pantau_daya(beban: Array, kebutuhan: Array, cadangan: int):
+	if is_instance_valid(peralatan_energi):
+		for i in peralatan_energi.sakelar.size():
+			preload("res://scripts/nature/aset_energi.gd").daya(peralatan_energi.sakelar[i],float(beban[i])/kebutuhan[i])
 	for i in range(1, 5):
 		var sakelar = konsol_baterai.find_child("Allocation_Switch_%d_Rocker" % i,true,false) as Node3D
 		if sakelar:

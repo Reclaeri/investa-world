@@ -5,30 +5,41 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 uniform vec4 warna : source_color;
 uniform bool terkunci = false;
+uniform bool selesai = false;
 void fragment() {
 	vec2 p = vec2((UV.x-.5)*4.9, (1.-UV.y)*5.9);
 	float lengkung = length(vec2(p.x/2.45, max(p.y-3.35,0.)/2.5));
 	if (lengkung > 1.) { discard; }
 	vec2 q = vec2(p.x, p.y-3.);
-	float pusar = sin(length(q)*7. - TIME*1.4 + atan(q.y,q.x)*2.);
+	float waktu = selesai ? 0. : TIME;
+	float pusar = sin(length(q)*7. - waktu*1.4 + atan(q.y,q.x)*2.);
 	float alur = sin(p.y*6.5 - TIME*2.2 + sin(p.x*2.3+TIME)*.5);
 	float tepi = smoothstep(.86,1.,lengkung);
 	float titik = pow(max(0.,sin(p.x*36.+p.y*21.+sin(p.y*8.-TIME*.8))),22.);
 	vec3 c = mix(warna.rgb*.26, warna.rgb, .42 + .18*pusar);
 	c = mix(c, vec3(.85,.98,1.), tepi*.75 + titik*.23);
-	ALBEDO = terkunci ? mix(c,vec3(.23,.29,.35),.76) : c;
-	ALPHA = terkunci ? .24 : .42 + tepi*.27 + alur*.035;
+	ALBEDO = selesai ? warna.rgb*.45 : (terkunci ? mix(c,vec3(.23,.29,.35),.55) : c);
+	ALPHA = selesai ? .30 : (terkunci ? .24 : .42 + tepi*.27 + alur*.035);
 }
 """
 
-func bangun(w, warna: Color, teks: String, jenis: int, terkunci: bool):
+func bangun(w, warna: Color, teks: String, jenis: int, terkunci: bool, tamat := false):
 	name = "VisualPortal"
+	set_meta("tamat",tamat)
+	set_meta("terkunci",terkunci)
+	set_meta("warna_map",warna)
 	var aksen := warna.darkened(.45) if terkunci else warna.lightened(.2)
+	# Bingkai emas menandai tamat; warna map tetap terlihat pada permukaannya.
+	var juara := tamat
 	var gading := Color("dce9e3")
+	if juara:
+		gading = Color("ffcf4d")
+		aksen = Color("fff3a6")
+
 	var logam := bahan(Color("263f50"))
-	var putih := bahan(gading)
-	var pinggir := bahan(aksen, not terkunci)
-	var emas := bahan(Color("e6be78"))
+	var putih := bahan(gading,juara)
+	var pinggir := bahan(aksen, juara or not terkunci)
+	var emas := bahan(Color("e6be78"),juara)
 	balok(w, Vector3(0,-.04,0), Vector3(7.6,.16,2.45), logam)
 	balok(w, Vector3(0,.055,0), Vector3(6.7,.05,2.05), putih)
 	for sisi in [-1,1]:
@@ -55,6 +66,7 @@ func bangun(w, warna: Color, teks: String, jenis: int, terkunci: bool):
 	shader.shader.code = CAHAYA
 	shader.set_shader_parameter("warna", warna)
 	shader.set_shader_parameter("terkunci", terkunci)
+	shader.set_shader_parameter("selesai", tamat)
 	tirai.material_override = shader
 	tirai.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	tirai.add_to_group("visual_portal")
@@ -81,6 +93,53 @@ func bangun(w, warna: Color, teks: String, jenis: int, terkunci: bool):
 	papan.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	if not terkunci:
 		partikel(aksen)
+	if tamat:
+		for y in [1.6,3.0,4.4]:
+			balok(w,Vector3(0,y,.20),Vector3(4.9,.14,.22),emas,true)
+		hias_tamat(papan, juara)
+
+# Tiga bintang di atas gerbang, tulisan TAMAT, dan kilau emas yang turun.
+func hias_tamat(papan: Label3D, juara: bool):
+	papan.text += "\nSELESAI\nReset progres untuk bermain lagi"
+	papan.position.y = 9.3
+	papan.font_size = 36
+	if juara: papan.modulate = Color("ffe27a")
+	var emas := bahan(Color("ffd23f"), true)
+	emas.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for i in 3:
+		var bintang := MeshInstance3D.new()
+		bintang.mesh = mesh_bintang(.62 if i == 1 else .46)
+		bintang.material_override = emas
+		bintang.position = Vector3((i - 1) * 1.35, 7.45 if i == 1 else 7.15, .2)
+		add_child(bintang)
+		var putar := bintang.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+		putar.tween_property(bintang, "rotation:y", 0.7, 1.2 + i * .15)
+		putar.tween_property(bintang, "rotation:y", -0.7, 1.2 + i * .15)
+	if not juara: return
+	var kilau := CPUParticles3D.new()
+	kilau.amount = 28
+	kilau.lifetime = 2.6
+	kilau.preprocess = 2.6
+	kilau.position.y = 6.2
+	kilau.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	kilau.emission_box_extents = Vector3(3.2, .2, .6)
+	kilau.gravity = Vector3(0, -.8, 0)
+	kilau.initial_velocity_max = .3
+	kilau.visibility_range_end = 65
+	var butir := mesh_bintang(.11)
+	butir.surface_set_material(0, emas)
+	kilau.mesh = butir
+	add_child(kilau)
+
+func mesh_bintang(r: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 10:
+		st.add_vertex(Vector3.ZERO)
+		for j in [i, i + 1]:
+			var a: float = PI / 2 + j * PI / 5
+			st.add_vertex(Vector3(cos(a), sin(a), 0) * (r if j % 2 == 0 else r * .45))
+	return st.commit()
 
 func bahan(warna: Color, menyala := false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

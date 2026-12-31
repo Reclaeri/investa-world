@@ -15,7 +15,10 @@ func _ready():
 	poles_material(w)
 	suasana()
 	hiasan_tanah()
-	if tekno: kota_masa_depan()
+	if tekno:
+		jendela_kaca()
+		poles_aset_pulau()
+		kota_masa_depan()
 	else: langit_desa()
 	# Hanya dekorasi statis yang menjadi anak langsung; drone dan layang-layang tetap terpisah.
 	preload("res://scripts/inti/optimasi.gd").gabung(self, 0, 36.0, true)
@@ -90,6 +93,62 @@ func karakter(n: Node) -> bool:
 		if n.scene_file_path.contains("/karakter/"): return true
 		n = n.get_parent()
 	return false
+
+# ---------- aset Innovation Island ----------
+# Kaca berbingkai dengan gradasi dan pantulan, pengganti kotak warna polos.
+func jendela_kaca():
+	if not "jam" in w: return
+	var img := Image.create(64, 64, true, Image.FORMAT_RGB8)
+	for y in 64:
+		for x in 64:
+			var c := Color(0.62, 0.78, 0.95).lerp(Color(1.0, 0.93, 0.8), y / 63.0)
+			if absi(x + y - 52) < 5 or absi(x + y - 66) < 2: c = c.lightened(0.45)
+			if x < 4 or x > 59 or y < 4 or y > 59 or absi(x - 32) < 2: c = Color(0.16, 0.22, 0.3)
+			img.set_pixel(x, y, c)
+	img.generate_mipmaps()
+	var t := ImageTexture.create_from_image(img)
+	var m: StandardMaterial3D = w.jam.jendela_bahan
+	m.albedo_texture = t
+	m.emission_texture = t
+	m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	m.uv1_scale = Vector3(3, 2, 1) # satu gambar penuh per sisi BoxMesh
+	m.roughness = 0.15
+
+# Bayangan lembut di kaki aset paket dan material yang sedikit lebih mengilap.
+func poles_aset_pulau():
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	g.colors = PackedColorArray([Color(0, 0, 0, 0.5), Color(0, 0, 0, 0.32), Color(0, 0, 0, 0)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	var bayang := StandardMaterial3D.new()
+	bayang.albedo_texture = t
+	bayang.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bayang.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for n in w.find_children("*", "Node3D", true, false):
+		if not n.scene_file_path.begins_with("res://aset/nature/paket/") or karakter(n): continue
+		var kotak := AABB()
+		var ada := false
+		for m in n.find_children("*", "MeshInstance3D", true, false):
+			if m.mesh == null: continue
+			var a: AABB = (n.global_transform.affine_inverse() * m.global_transform) * m.get_aabb()
+			kotak = kotak.merge(a) if ada else a
+			ada = true
+			for i in m.mesh.get_surface_count():
+				var mat = m.get_active_material(i)
+				if mat is StandardMaterial3D:
+					mat.roughness = minf(mat.roughness, 0.45)
+					mat.metallic_specular = 0.65
+		var skala: float = n.global_transform.basis.get_scale().x
+		if not ada or maxf(kotak.size.x, kotak.size.z) * skala < 0.5: continue
+		var alas := PlaneMesh.new()
+		alas.size = Vector2(kotak.size.x, kotak.size.z) * 1.35
+		var c := kotak.get_center()
+		var s := bentuk(alas, Vector3(c.x, kotak.position.y + 0.04 / skala, c.z), bayang, n)
+		s.visibility_range_end = 60.0
 
 # ---------- suasana ----------
 func bahan(c: Color, nyala := 0.0) -> StandardMaterial3D:

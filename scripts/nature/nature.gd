@@ -34,9 +34,12 @@ const TITIK_POS = {
 	12: [Vector2(-9,-24),Vector2(8,-23),Vector2(15,5),Vector2(10,12)],
 	21: [Vector2(3,135),Vector2(-4,135),Vector2(-5,142),Vector2(5,145)]
 }
-const TUGAS_POS = {6:"Gali parit dari danau ke taman",12:"Panjat tiang dan nyalakan layar fakta",21:"Nyalakan lampu pemandu"}
+const TUGAS_POS = {6:"Gali parit dari danau ke taman",12:"Panjat tiang dan nyalakan layar fakta",21:"Misi tambahan: hidupkan lampu pemandu"}
 const BAGIAN_BANGKU = ["Kaki kiri", "Kaki kanan", "Dudukan", "Sandaran"]
 const KerjaTaman = preload("res://scripts/nature/kerja_taman.gd")
+var progres_menara: Dictionary = {}
+var misi_lampu_jalan := false
+var aksi_menara: Node3D
 var drone_fakta := 0
 var aksi_drone: Node3D
 var tiang_fakta: Array[Node3D] = []
@@ -233,8 +236,12 @@ func posisi_interaksi() -> Vector3:
 	return sasaran if area == 1 else Vector3.INF
 
 func teks_interaksi() -> String:
+	if tahap == 18 and is_instance_valid(aksi_menara) and area_npc() == 1:
+		return ("E   " if not DisplayServer.is_touchscreen_available() else "") + aksi_menara.teks_aksi()
 	if tahap == 12 and area_npc() == 1:
 		var aksi := "Mulai pengejaran" if not pos_aktif else "Panjat / nyalakan layar"
+		if pos_aktif and pos_tuntas < tiang_fakta.size() and not DisplayServer.is_touchscreen_available():
+			return "E   Nyalakan layar" if tiang_fakta[pos_tuntas].di_atas() else "W   Tahan untuk memanjat tangga"
 		return aksi if DisplayServer.is_touchscreen_available() else "E   " + aksi
 	if tahap == 9 and area_npc() == 1:
 		var aksi := "Masuk Observatorium"
@@ -257,6 +264,16 @@ func muat():
 		ambil=cfg.get_value("misi","ambil",[])
 		pilah_tersimpan=cfg.get_value("misi","pilah_3d",0)
 		progres_bengkel=cfg.get_value("misi","bengkel_3d",{})
+		var data_menara = cfg.get_value("misi","menara_3d",{})
+		progres_menara = data_menara if data_menara is Dictionary else {}
+		if progres_menara.is_empty():
+			var lama := clampi(int(progres_bengkel.get(18,0)),0,4)
+			var dipasang: Array[int] = []
+			if jenjang == 0: dipasang.append(2)
+			if lama >= 2 and 2 not in dipasang: dipasang.append(2)
+			if lama >= 3: dipasang.append(1)
+			progres_menara = {"terpasang":dipasang,"berhasil":lama >= 4}
+
 		progres_meja = cfg.get_value("misi", "meja_3d", {})
 		pot_tuntas = cfg.get_value("misi", "pot_tanam", [])
 		sudut_jaringan = cfg.get_value("misi", "jaringan_3d", [])
@@ -299,6 +316,7 @@ func simpan() -> bool:
 	cfg.set_value("misi", "tangkapan_teluk", tangkapan_teluk)
 	cfg.set_value("misi","pilah_3d",pilah_tersimpan)
 	cfg.set_value("misi","bengkel_3d",progres_bengkel.duplicate())
+	cfg.set_value("misi","menara_3d",progres_menara.duplicate(true))
 	cfg.set_value("misi", "meja_3d", progres_meja.duplicate(true))
 	cfg.set_value("misi", "pot_tanam", pot_tuntas.duplicate())
 	cfg.set_value("misi", "jaringan_3d", sudut_jaringan.duplicate())
@@ -378,9 +396,9 @@ func perbarui():
 		if not portal.has(0): gerbang(Vector3(-12,0,25),0,"Main Plaza")
 		for tombol_ui in ui.find_children("*", "Button", true, false):
 			if tombol_ui.text == "Kembali ke Lobby": tombol_ui.show()
-	barang.visible=tahap in [1,3,5,6,16,18]
+	barang.visible=tahap in [1,3,5,6,16]
 	if is_instance_valid(troli_misi):
-		troli_misi.visible = tahap == 18
+		troli_misi.visible = false
 		if troli_misi.visible:
 			barang.hide()
 	for c in barang.get_children():
@@ -392,6 +410,26 @@ func perbarui():
 	perbarui_pos()
 	tahap_berubah.emit(tahap)
 	perbarui_fakta.call_deferred()
+	perbarui_menara.call_deferred()
+	dunia.perbarui_peralatan_energi.call_deferred()
+
+func perbarui_menara():
+	dunia.jelajah.menara_menyala = tahap >= 19 or bool(progres_menara.get("berhasil",false))
+	if tahap < 18:
+		return
+	aksi_menara = dunia.pastikan_menara()
+	if not aksi_menara.selesai.is_connected(menara_selesai):
+		aksi_menara.selesai.connect(menara_selesai)
+	aksi_menara.siapkan()
+	if tahap == 18 and bool(progres_menara.get("berhasil",false)):
+		menara_selesai.call_deferred(true)
+
+func menara_selesai(berhasil: bool):
+	if not berhasil or tahap != 18:
+		return
+	progres_bengkel[18] = 4
+	terkunci = false
+	lanjut()
 
 func perbarui_fakta():
 	if is_instance_valid(aksi_drone):
@@ -483,6 +521,17 @@ func kerjakan_pos():
 			func(fraksi: float): dunia.irigasi.buka_galian((pos_tuntas + fraksi) / total_pos()))
 		berhasil = await game.selesai
 		game.queue_free()
+	elif tahap == 21:
+		# Pemain tetap bebas berlari, jadi layar permainan tidak disembunyikan.
+		ui.show()
+		grafik.show()
+		misi_lampu_jalan = true
+		var game = preload("res://scripts/nature/misi_lampu.gd").new()
+		add_child(game)
+		game.mulai(self, pos_misi[pos_tuntas])
+		berhasil = await game.selesai
+		game.queue_free()
+		misi_lampu_jalan = false
 	else:
 		var pos = pos_misi[pos_tuntas]
 		pos.mulai(self, tahap, pos_tuntas, total_pos())
@@ -596,11 +645,14 @@ func arahkan():
 	if tahap == 12:
 		if pos_aktif and pos_tuntas < tiang_fakta.size():
 			sasaran = tiang_fakta[pos_tuntas].target()
-			teks = "E  Panjat tiang lalu nyalakan layar fakta."
+			teks = "Naiki tangga lalu nyalakan layar fakta." if DisplayServer.is_touchscreen_available() else "W  Panjat tangga, lalu E untuk menyalakan layar."
 		elif is_instance_valid(aksi_drone):
 			sasaran = aksi_drone.target()
 			teks = "Ketuk drone untuk membidik." if DisplayServer.is_touchscreen_available() else "Klik kiri  Bidik drone dengan sinar fakta."
-	penanda.visible = pos_aktif or tahap in [9, 12]
+	if tahap == 18 and is_instance_valid(aksi_menara):
+		sasaran = aksi_menara.target()
+		teks = aksi_menara.teks_aksi()
+	penanda.visible = pos_aktif or tahap in [9, 12, 18]
 	var tinggi_penanda := 2.35 if tahap == 9 else 3.6
 	penanda.position=sasaran+Vector3.UP*(tinggi_penanda+.24*sin(t*3))
 	var id=misi_aktif
@@ -684,7 +736,10 @@ func _physics_process(delta):
 	petunjuk.text="" if terkunci or area_npc() else "Shift sprint   •   M untuk peta   •   Ikuti panah ke tujuan"
 	if petunjuk_lokasi!="" and area_npc()==0:petunjuk.text=petunjuk_lokasi
 func buka_misi():
-	if terkunci or not area_npc():return
+	if terkunci or misi_lampu_jalan or not area_npc():return
+	if tahap == 18 and area_npc() == 1 and is_instance_valid(aksi_menara):
+		aksi_menara.interaksi()
+		return
 	if tahap == 12 and area_npc() == 1:
 		if pos_aktif and pos_tuntas < tiang_fakta.size():
 			tiang_fakta[pos_tuntas].interaksi()

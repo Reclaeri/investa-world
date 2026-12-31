@@ -49,6 +49,8 @@ var tanda=[]
 var d
 var rng=RandomNumberGenerator.new()
 var baling=[]
+var posisi_menara := Vector3.ZERO
+var menara_menyala := false
 var lampu
 var sorot_mercusuar: Node3D
 var bangunan_baru: Array[Vector2] = []
@@ -475,6 +477,7 @@ func lokasi(i):
 				m.mesh.top_radius=(2.33-j*.27)*1.15
 			d.b(q+Vector3.UP*3.8,Vector3(3.45,7.6,3.45),d.BESI,true)
 			if i==4:
+				posisi_menara = q
 				var rotor=Node3D.new()
 				d.add_child(rotor)
 				rotor.position=q+Vector3(0,18,2.75)
@@ -528,7 +531,8 @@ func lokasi(i):
 		d.b(p+Vector3(3.8*s,.65,0),Vector3(.18,1.3,.18),WARNA)
 		d.b(p+Vector3(3.8*s,1.47,0),Vector3(.51,.42,.51),KREM).material_override=d.w.jam.lampu_bahan
 func gerak(delta):
-	for k in baling:k.rotation.z+=delta*d.angin
+	if d.w.tahap < 13 or d.w.tahap >= 19 or menara_menyala:
+		for k in baling:k.rotation.z+=delta*d.angin
 	var malam: bool = d.w.jam.jam >= 16.0 or d.w.jam.jam < 4.0
 	var mercusuar_aktif: bool = malam
 	if lampu:lampu.material_override.emission_energy_multiplier=2.0 if mercusuar_aktif else 0.0
