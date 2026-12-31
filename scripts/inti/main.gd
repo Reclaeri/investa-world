@@ -7,6 +7,7 @@ const Pengaturan = preload("res://scripts/inti/pengaturan_data.gd")
 
 const PULAU_ILMU = "res://scripts/knowledge/kota_baru.gd"
 const Lobi = preload("res://scripts/lobby/lobby.gd")
+const TokoData = preload("res://scripts/inti/toko_data.gd")
 const Hero = preload("res://scripts/inti/hero.gd")
 const SEKOLAH = "res://aset/knowledge/sekolah_baru.fbx"
 const JENJANG = ["TK", "SD kelas 1-3", "SD kelas 4-6"]
@@ -50,6 +51,9 @@ var kotak_objektif: PanelContainer
 var label_objektif: Label
 var bar_stamina: ProgressBar
 var tombol_sprint: Button
+var toko: CanvasLayer
+var pakai_sepeda_pesan := ""
+var jeda_simpan_toko := 0.0
 var stamina := 100.0
 var sprint_aktif := false
 var sprint_sentuh := false
@@ -79,6 +83,7 @@ static var intro_tuntas := {}
 
 static func muat_progres():
 	var cfg = ConfigFile.new()
+	TokoData.muat(cfg)
 	AktivitasProgres.reset()
 	CelenganData.tabungan = 0
 	CelenganData.target = -1
@@ -95,6 +100,7 @@ static func muat_progres():
 	koin = 0
 	bintang = 0
 	if cfg.load("user://progres_%d.cfg" % jenjang) == OK:
+		TokoData.muat(cfg)
 		selesai = cfg.get_value("global", "selesai", {})
 		koin_diambil = cfg.get_value("global", "koin_diambil", {})
 		soal_tersimpan = cfg.get_value("global", "soal", {})
@@ -120,6 +126,7 @@ static func simpan_progres() -> bool:
 	var cfg = ConfigFile.new()
 	# Pertahankan data tambahan dari save lama atau update lain saat menulis progres.
 	cfg.load("user://progres_%d.cfg" % jenjang)
+	TokoData.tulis(cfg)
 	cfg.set_value("global", "selesai", selesai)
 	cfg.set_value("global", "koin_diambil", koin_diambil)
 	cfg.set_value("global", "soal", soal_tersimpan)
@@ -520,6 +527,13 @@ func tombol(induk: Node, teks: String, aksi: Callable) -> Button:
 	induk.add_child(b)
 	return b
 
+func simpan_transaksi_toko() -> bool:
+	return simpan_progres()
+
+func pakai_sepeda_toko() -> String:
+	pakai_sepeda_pesan = preload("res://scripts/inti/kendaraan_toko.gd").pakai(self)
+	return pakai_sepeda_pesan
+
 func buat_ui():
 	ui = CanvasLayer.new()
 	add_child(ui)
@@ -553,6 +567,11 @@ func buat_ui():
 	baris.add_child(tombol_menu)
 	var aksi = HBoxContainer.new()
 	aksi.name = "NavigasiAtas"
+	toko = preload("res://scripts/inti/toko_ui.gd").new()
+	toko.dunia = self
+	add_child(toko)
+	var belanja := tombol(aksi,"Toko [B]",toko.buka)
+	belanja.custom_minimum_size = Vector2(105,45)
 	aksi.position = Vector2(16, 282 if lokasi in [2, 4] else 58)
 	ui.add_child(aksi)
 	if lokasi != 0:
@@ -1178,6 +1197,12 @@ func perbarui_lompatan(delta: float, boleh: bool):
 		badan.mulai_lompat()
 
 func _physics_process(delta):
+	if not terkunci:
+		var habis := TokoData.detik(delta)
+		jeda_simpan_toko += delta
+		if habis or (jeda_simpan_toko>=15 and (TokoData.aktif.cepat>0 or TokoData.aktif.stamina>0)):
+			jeda_simpan_toko = 0
+			simpan_progres()
 	if is_instance_valid(tanda_quest):
 		jeda_tanda_quest -= delta
 		if jeda_tanda_quest <= 0.0:
@@ -1207,7 +1232,8 @@ func _physics_process(delta):
 	var ingin_sprint := Input.is_physical_key_pressed(KEY_SHIFT) or sprint_sentuh
 	sprint_aktif = ingin_sprint and not stamina_habis and stamina > 0.0 and arah.length_squared() > 0.01 and not terkunci and not duduk and not naik_sepeda and not badan.di_air and pemain.is_on_floor()
 	if sprint_aktif:
-		stamina = maxf(0.0, stamina - 22.0 * delta)
+		if TokoData.aktif.stamina <= 0:
+			stamina = maxf(0.0, stamina - 22.0 * delta)
 		jeda_pulih_stamina = 0.8
 		waktu_bar_stamina = 1.5
 		if stamina <= 0.0: stamina_habis = true
@@ -1221,6 +1247,7 @@ func _physics_process(delta):
 	tombol_sprint.visible = DisplayServer.is_touchscreen_available() and not terkunci and not duduk and not naik_sepeda
 	if not tombol_sprint.visible: sprint_sentuh = false
 	var gerak = gerak_medan(arah, delta)
+	if TokoData.aktif.cepat > 0 and not badan.di_air and not naik_sepeda: gerak *= 1.25
 	if sprint_aktif and not badan.di_air:
 		gerak *= 1.45
 	pemain.floor_constant_speed = not badan.di_air
