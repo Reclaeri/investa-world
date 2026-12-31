@@ -78,8 +78,6 @@ func _process(delta: float):
 	if not w.terkunci: lama += delta
 
 	var selesai: bool = tahap >= w.AWAL[w.MISI.size()]
-	kotak.visible = not w.terkunci and not selesai
-=======
 	# Rincian misi dibuka melalui tombol Quest; jangan menutupi status pemain.
 	kotak.visible = false
 	var tujuan: Vector3 = w.tujuan_quest()

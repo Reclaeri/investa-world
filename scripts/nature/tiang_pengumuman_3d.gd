@@ -38,8 +38,6 @@ func mulai(desa, nomor: int, sudah: bool, tujuan: bool):
 	penunjuk.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	penunjuk.font_size = 36
 	penunjuk.outline_size = 8
-	penunjuk.text = "E  ↑"
-=======
 	penunjuk.text = "↑" if DisplayServer.is_touchscreen_available() else "E  ↑"
 	penunjuk.visible = aktif
 	w.ui.add_child(pesan)
@@ -97,19 +95,6 @@ func mulai_gerak(jenis: String, tujuan: Vector3):
 	w.badan.bungkuk = 0
 
 func _physics_process(delta: float):
-	pesan.visible = aktif and w.ui.visible
-	if not aktif:
-		return
-	if gerak.is_empty():
-		pesan.text = ("E  Nyalakan layar." if di_atas() else "E  Mulai memanjat tiang.") + "   %d/%d" % [urutan + 1, w.total_pos()]
-		return
-	var naik := gerak == "naik"
-	if naik and not Input.is_physical_key_pressed(KEY_E):
-		pesan.text = "Tahan E untuk melanjutkan panjatan."
-	else:
-		fraksi = minf(1, fraksi + delta / 2.5)
-		pesan.text = "E  Tahan untuk memanjat." if naik else "Turun dari tiang."
-=======
 	pesan.visible = aktif and w.ui.visible and (not gerak.is_empty() or w.pemain.global_position.distance_to(target()) < 3.0)
 	if not aktif:
 		return

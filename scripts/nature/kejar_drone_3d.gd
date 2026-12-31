@@ -67,8 +67,6 @@ func mulai_kejar():
 
 func perbarui_pesan():
 	var tambahan := "   %ds" % ceili(sisa_waktu) if aktif and w.jenjang > 0 else ""
-	pesan.text = ("Kejar drone dan bidik dengan klik kiri." if aktif else "E  Mulai mengejar drone.") + "   %d/%d%s" % [w.drone_fakta, jumlah(), tambahan]
-=======
 	var instruksi := "Ketuk drone untuk membidik." if DisplayServer.is_touchscreen_available() else "Kejar drone dan bidik dengan klik kiri."
 	var mulai_teks := "Dekati drone untuk mulai mengejar." if DisplayServer.is_touchscreen_available() else "E  Mulai mengejar drone."
 	pesan.text = (instruksi if aktif else mulai_teks) + "   %d/%d%s" % [w.drone_fakta, jumlah(), tambahan]
@@ -104,16 +102,12 @@ func _process(delta: float):
 			lampu.emission = Color("ef6875")
 			w.simpan()
 			w.bunyi([220, 165])
-			pesan.text = "Drone lolos — dekati lalu tekan E untuk ulang."
-=======
 			pesan.text = "Drone lolos — dekati untuk mengulang." if DisplayServer.is_touchscreen_available() else "Drone lolos — dekati lalu tekan E untuk ulang."
 			jeda_pesan = 2.0
 	if jeda_pesan <= 0:
 		perbarui_pesan()
 
 func _unhandled_input(event: InputEvent):
-	if aktif and not tuntas and not w.terkunci and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-=======
 	if not aktif or tuntas or w.terkunci:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:

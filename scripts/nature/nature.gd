@@ -95,7 +95,6 @@ var penanda
 var tugas
 var barang
 var grafik
-var tombol_antar_misi: Button
 var berkas: String
 var kapasitas:int
 var jumlah:int
@@ -134,13 +133,6 @@ func _ready():
 		dunia.tanda(stasiun[0] + Vector3.UP * 2.8, stasiun[2], 34)
 	grafik=preload("res://scripts/inti/grafik.gd").new()
 	add_child(grafik)
-	tombol_antar_misi = tombol(ui, "Antar ke lokasi misi", antar_ke_misi)
-	tombol_antar_misi.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	tombol_antar_misi.offset_left = -110
-	tombol_antar_misi.offset_right = 110
-	tombol_antar_misi.offset_top = -145
-	tombol_antar_misi.offset_bottom = -100
-	tombol_antar_misi.hide()
 	penanda=dunia.tanda(Vector3.ZERO,"▼",72)
 	penanda.modulate=Color("ffcf33")
 	penanda.no_depth_test=true
@@ -242,8 +234,6 @@ func posisi_interaksi() -> Vector3:
 
 func teks_interaksi() -> String:
 	if tahap == 12 and area_npc() == 1:
-		return "E   Mulai pengejaran" if not pos_aktif else "E   Panjat / nyalakan layar"
-=======
 		var aksi := "Mulai pengejaran" if not pos_aktif else "Panjat / nyalakan layar"
 		return aksi if DisplayServer.is_touchscreen_available() else "E   " + aksi
 	if tahap == 9 and area_npc() == 1:
@@ -287,8 +277,6 @@ func muat():
 		pos_aktif = TUGAS_POS.has(tahap) and cfg.get_value("misi", "pos_aktif", false)
 		pos_tuntas = clampi(cfg.get_value("misi", "pos_tuntas", 0), 0, total_pos()) if pos_aktif else 0
 	perbarui()
-	if tahap == 0 and ambil.is_empty() and not teluk_bersih and tangkapan_teluk == 0:
-=======
 	if perlu_intro_peta() and tahap == 0 and ambil.is_empty() and not teluk_bersih and tangkapan_teluk == 0:
 		var intro = preload("res://scripts/nature/intro_pulau.gd").new()
 		intro.name = "IntroPulau"
@@ -611,8 +599,6 @@ func arahkan():
 			teks = "E  Panjat tiang lalu nyalakan layar fakta."
 		elif is_instance_valid(aksi_drone):
 			sasaran = aksi_drone.target()
-			teks = "Klik kiri  Bidik drone dengan sinar fakta."
-=======
 			teks = "Ketuk drone untuk membidik." if DisplayServer.is_touchscreen_available() else "Klik kiri  Bidik drone dengan sinar fakta."
 	penanda.visible = pos_aktif or tahap in [9, 12]
 	var tinggi_penanda := 2.35 if tahap == 9 else 3.6
@@ -652,25 +638,6 @@ func area_npc():
 	if stasiun_dekat() >= 0:return 4
 	return 2 if dekat_orang>=0 else 0
 
-func antar_ke_misi():
-	if terkunci or not dipulihkan or not sasaran.is_finite():
-		return
-	var ruang := get_world_3d().direct_space_state
-	var pilihan := [Vector3(0,0,-2.4)] if tahap == 9 else [Vector3(0,0,3),Vector3(3,0,0),Vector3(-3,0,0),Vector3(0,0,-3)]
-	for offset in pilihan:
-		var calon: Vector3 = sasaran + offset
-		var ray := PhysicsRayQueryParameters3D.create(calon + Vector3.UP * 12, calon - Vector3.UP * 15)
-		ray.exclude = [pemain.get_rid()]
-		var hit := ruang.intersect_ray(ray)
-		if not hit.is_empty():
-			pemain.global_position = hit.position + Vector3.UP * 0.12
-			pemain.velocity = Vector3.ZERO
-			pemain.reset_physics_interpolation()
-			if is_instance_valid(troli_misi):
-				troli_misi.position = pemain.position
-			bunyi([523,659])
-			return
-
 func _physics_process(delta):
 	if not dipulihkan and sudah_pilih:muat()
 	if dipulihkan and not terkunci:arahkan()
@@ -683,7 +650,6 @@ func _physics_process(delta):
 		dunia.observatorium.atap.visible = not di_dalam
 		var lengan := pivot.get_child(0) as SpringArm3D
 		lengan.spring_length = 3.1 if di_dalam else jarak_kamera
-	tombol_antar_misi.visible = not terkunci and tahap < 22 and sasaran.is_finite() and pemain.position.distance_to(sasaran) > 65.0
 	if troli_misi.visible:
 		var belakang := Vector3(0,0,1.25).rotated(Vector3.UP,badan.rotation.y)
 		var tujuan := pemain.position + belakang

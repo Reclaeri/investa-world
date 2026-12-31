@@ -7,34 +7,17 @@ var ayunan: Array[Node3D] = []
 var putar: Array[Node3D] = []
 var bola: RigidBody3D
 var awal_bola := Vector3.ZERO
-var asal := Vector3.INF
-var tombol: Button
-=======
 var t := 0.0
 
 func _ready():
 	var kota: bool = w.lokasi == 4
 	if kota: taman_kota(KOTA)
 	else: taman_desa(DESA)
-	tombol = w.tombol(w.ui, "Ke Taman", pindah)
-	tombol.position = Vector2(18, 390)
-=======
 	var npc = preload("res://scripts/inti/npc_ramai.gd").new()
 	npc.w = w
 	npc.taman = self
 	add_child(npc)
 
-func pindah():
-	if asal == Vector3.INF:
-		asal = w.pemain.position
-		w.pemain.position = (KOTA + Vector3(30, 1, 2)) if w.lokasi == 4 else (DESA + Vector3(-8, 1, 26))
-		tombol.text = "Kembali"
-	else:
-		w.pemain.position = asal
-		asal = Vector3.INF
-		tombol.text = "Ke Taman"
-
-=======
 func k(p: Vector3, s: Vector3, c: String, padat := false, induk: Node = self) -> Node3D:
 	return w.balok(p, s, Color(c), padat, induk)
 
@@ -220,8 +203,6 @@ func _process(delta: float):
 		ayunan[i].rotation.x = sin(t * 1.6 + i * 1.3) * 0.35
 	for i in putar.size():
 		putar[i].rotation = Vector3(sin(t + i) * 0.3, t * (0.5 + i * 0.3), cos(t + i) * 0.3)
-	tombol.visible = not w.terkunci
-=======
 	if bola:
 		var arah: Vector3 = bola.global_position - w.pemain.global_position - Vector3.UP * 0.5
 		if arah.length() < 1.3:

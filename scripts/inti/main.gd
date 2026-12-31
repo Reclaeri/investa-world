@@ -323,20 +323,13 @@ func gerbang(p: Vector3, tujuan: int, teks: String, putar := 0.0):
 	g.position = p
 	g.rotation.y = putar
 	add_child(g)
-	for x in [-3, 3]:
-		balok(Vector3(x, 3, 0), Vector3(1.2, 6, 1.2), warna, true, g)
-	balok(Vector3(0, 6.4, 0), Vector3(8, 1, 1.4), warna, false, g)
-	var tirai = balok(Vector3(0, 3, 0), Vector3(4.8, 6, 0.15), warna, false, g)
-	tirai.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	tirai.material_override.albedo_color.a = 0.5
-	tirai.material_override.emission_enabled = true
-	tirai.material_override.emission = warna
-	tirai.material_override.emission_energy_multiplier = 1.35
-	Lobi.partikel(g, Vector3(0, 0.3, 0), warna.lightened(0.4), 60, 2.5, Vector3(0, 0.8, 0), 1.5, 15.0, 0.1, Vector3(2.4, 0.2, 0.3))
 	var tulisan_portal := teks
 	if lokasi == 0 and tujuan > 0 and area_terkunci > 0 and tujuan != area_terkunci:
 		tulisan_portal += "\n(Terkunci)"
-	papan(tulisan_portal, p + Vector3(0, 8, 0), Color.WHITE, 64)
+	var portal_terkunci := lokasi == 0 and tujuan > 0 and area_terkunci > 0 and tujuan != area_terkunci
+	var tampilan = preload("res://scripts/inti/portal_visual.gd").new()
+	g.add_child(tampilan)
+	tampilan.bangun(self,warna,tulisan_portal,tujuan,portal_terkunci)
 	portal[tujuan] = p
 
 func bangun_dunia():
